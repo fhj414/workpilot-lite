@@ -400,7 +400,7 @@ Expected: all API unit tests pass.
 - Consumes: running Docker PostgreSQL, applied Prisma migration, `createApplication`.
 - Produces: `test:e2e` command proving HTTP validation, ownership, transaction persistence, and database health against PostgreSQL.
 
-- [ ] **Step 1: Write the failing end-to-end test**
+- [x] **Step 1: Write the failing end-to-end test**
 
 Use Supertest against the in-process Nest application. Before each test, delete messages then conversations through Prisma. Cover:
 
@@ -416,15 +416,15 @@ GET  unknown conversation messages               -> 404
 
 Run `pnpm --filter @workpilot/api test:e2e` and confirm at least one assertion fails before controller wiring is complete.
 
-- [ ] **Step 2: Make the smallest API wiring corrections needed for green**
+- [x] **Step 2: Make the smallest API wiring corrections needed for green**
 
 Only adjust module imports, status codes, validation metadata, and response serialization required by the failing behavior. Do not add endpoints.
 
-- [ ] **Step 3: Prove persistence at the database boundary**
+- [x] **Step 3: Prove persistence at the database boundary**
 
 After the message POST, query Prisma directly and assert two database rows with roles `user` and `assistant` exist for the created conversation.
 
-- [ ] **Step 4: Run integration tests twice**
+- [x] **Step 4: Run integration tests twice**
 
 ```bash
 pnpm --filter @workpilot/api test:e2e
@@ -433,7 +433,7 @@ pnpm --filter @workpilot/api test:e2e
 
 Expected: both clean runs pass, proving cleanup and repeatability.
 
-- [ ] **Step 5: Commit integration tests**
+- [x] **Step 5: Commit integration tests**
 
 ```bash
 git add apps/api/test apps/api/vitest.e2e.config.ts apps/api/package.json apps/api/src
