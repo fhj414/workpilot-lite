@@ -457,11 +457,11 @@ git commit -m "test(api): verify persistent conversation workflow"
 - Consumes: `NEXT_PUBLIC_API_BASE_URL` and the five API routes.
 - Produces: typed `apiClient`; `useConversations()` state/actions; `useMessages(conversationId)` state/actions.
 
-- [ ] **Step 1: Write the failing API client tests**
+- [x] **Step 1: Write the failing API client tests**
 
 Assert URL composition, JSON parsing, empty-body handling, and conversion of the backend error envelope into `ApiError`. Include a network-failure assertion that yields a readable Chinese fallback message.
 
-- [ ] **Step 2: Implement the typed API client and verify green**
+- [x] **Step 2: Implement the typed API client and verify green**
 
 Expose:
 
@@ -474,15 +474,15 @@ createMessage(conversationId: string, input: { content: string }): Promise<Creat
 
 Run the targeted client test and confirm it passes.
 
-- [ ] **Step 3: Write failing hook tests**
+- [x] **Step 3: Write failing hook tests**
 
 For conversations, assert initial loading, successful list, creation and newest-first insertion, refresh, and surfaced errors. For messages, assert selection loads history, selection changes reset stale rows, empty content is rejected locally, pending send blocks a second call, success appends both server rows, failure preserves the provided draft contract, and errors are visible.
 
-- [ ] **Step 4: Implement minimal hooks and verify green**
+- [x] **Step 4: Implement minimal hooks and verify green**
 
 Use React state and callbacks only; do not add a remote-state library on Day 1. Guard against stale selection responses with an effect cancellation flag.
 
-- [ ] **Step 5: Commit web data layer**
+- [x] **Step 5: Commit web data layer**
 
 ```bash
 pnpm --filter @workpilot/web test -- api-client.spec.ts use-conversations.spec.tsx use-messages.spec.tsx
