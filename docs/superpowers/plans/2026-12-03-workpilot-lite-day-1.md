@@ -249,7 +249,7 @@ git commit -m "feat(api): add PostgreSQL schema and Prisma migration"
 - Consumes: `PrismaService`, `API_PORT`, `WEB_ORIGIN`, `DEMO_TENANT_ID`, and `DEMO_USER_ID`.
 - Produces: `createApplication(): Promise<INestApplication>`; `DemoIdentityProvider.getIdentity(): DemoIdentity`; `HealthService.check(): Promise<{status: "ok"; database: "up"}>`.
 
-- [ ] **Step 1: Write failing environment and identity tests**
+- [x] **Step 1: Write failing environment and identity tests**
 
 Test that missing `DATABASE_URL` is rejected, invalid origins are rejected, and the provider returns only the configured server identity:
 
@@ -260,15 +260,15 @@ expect(provider.getIdentity()).toEqual({ tenantId: "demo-tenant", userId: "demo-
 
 Run `pnpm --filter @workpilot/api test -- environment.spec.ts demo-identity.provider.spec.ts` and confirm failure because the modules do not exist.
 
-- [ ] **Step 2: Implement environment parsing and demo identity**
+- [x] **Step 2: Implement environment parsing and demo identity**
 
 Use a strict Zod schema. `DemoIdentityProvider` reads the validated configuration through Nest Config and contains a source comment stating that it is a Day 1 development identity, not authentication, and is replaced by real authentication on Day 4.
 
-- [ ] **Step 3: Verify the environment and identity tests pass**
+- [x] **Step 3: Verify the environment and identity tests pass**
 
 Run the same targeted test command. Expected: both files pass.
 
-- [ ] **Step 4: Write the failing exception-filter test**
+- [x] **Step 4: Write the failing exception-filter test**
 
 Given a `BadRequestException("Invalid input")`, assert the filter emits:
 
@@ -284,19 +284,19 @@ Given a `BadRequestException("Invalid input")`, assert the filter emits:
 
 Also assert an unexpected `Error` is logged and returned as status 500 with a generic message.
 
-- [ ] **Step 5: Implement and verify the global exception filter**
+- [x] **Step 5: Implement and verify the global exception filter**
 
 Normalize Nest exceptions without leaking stack traces. Run the targeted filter test and confirm it passes.
 
-- [ ] **Step 6: Write the failing health service tests**
+- [x] **Step 6: Write the failing health service tests**
 
 Assert `$queryRaw` success returns `{ status: "ok", database: "up" }`; assert a rejected query causes `ServiceUnavailableException`.
 
-- [ ] **Step 7: Implement health service and API bootstrap**
+- [x] **Step 7: Implement health service and API bootstrap**
 
 `createApplication` registers `/api/v1`, exact-origin CORS, `StandardSchemaValidationPipe`, and the exception filter. `main.ts` calls it and listens on the configured port. Health runs `SELECT 1` through Prisma.
 
-- [ ] **Step 8: Run targeted tests and commit**
+- [x] **Step 8: Run targeted tests and commit**
 
 ```bash
 pnpm --filter @workpilot/api test -- environment.spec.ts demo-identity.provider.spec.ts http-exception.filter.spec.ts health.service.spec.ts
