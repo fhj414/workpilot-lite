@@ -326,7 +326,7 @@ Expected: all targeted tests pass.
 - Consumes: `PrismaService`, `DemoIdentityProvider`, Zod schemas, and `MockAgentService`.
 - Produces: `ConversationsService.list`, `create`, `listMessages`, and `createMessage`; four required `/conversations` routes.
 
-- [ ] **Step 1: Write and verify failing schema tests**
+- [x] **Step 1: Write and verify failing schema tests**
 
 Cover trimmed valid titles/content, empty values, content over 8,000 characters, invalid UUIDs, and unknown keys. Example:
 
@@ -338,15 +338,15 @@ expect(() => createMessageSchema.parse({ content: "hello", tenantId: "attacker" 
 
 Run the targeted spec and confirm it fails because schemas are absent.
 
-- [ ] **Step 2: Implement strict Zod schemas and verify green**
+- [x] **Step 2: Implement strict Zod schemas and verify green**
 
 Use `.strict()`, trim strings, bound titles at 120 characters and messages at 8,000 characters. Run the targeted schema test.
 
-- [ ] **Step 3: Write and verify the failing mock-agent test**
+- [x] **Step 3: Write and verify the failing mock-agent test**
 
 Assert `generateReply("hello")` returns a deterministic non-empty reply that acknowledges Day 1 mock behavior. Then implement only that method and rerun the test.
 
-- [ ] **Step 4: Write failing conversation service tests**
+- [x] **Step 4: Write failing conversation service tests**
 
 Assert:
 
@@ -358,7 +358,7 @@ Assert:
 
 Run the service spec and confirm the expected missing-implementation failures.
 
-- [ ] **Step 5: Implement the minimal conversation service**
+- [x] **Step 5: Implement the minimal conversation service**
 
 Use this ownership predicate for every lookup:
 
@@ -368,15 +368,15 @@ Use this ownership predicate for every lookup:
 
 Use `"新会话"` as the default title. Generate the mock reply, then write both messages and update the conversation timestamp inside one Prisma transaction.
 
-- [ ] **Step 6: Verify service tests and refactor names only while green**
+- [x] **Step 6: Verify service tests and refactor names only while green**
 
 Run `pnpm --filter @workpilot/api test -- conversations.service.spec.ts mock-agent.service.spec.ts` and confirm all tests pass.
 
-- [ ] **Step 7: Implement controllers with Nest 12 Standard Schema metadata**
+- [x] **Step 7: Implement controllers with Nest 12 Standard Schema metadata**
 
 Use `@Body({ schema: createConversationSchema })`, `@Body({ schema: createMessageSchema })`, and `@Param("id", { schema: conversationIdSchema })`. Do not expose ownership parameters in any controller method.
 
-- [ ] **Step 8: Run API unit tests and commit**
+- [x] **Step 8: Run API unit tests and commit**
 
 ```bash
 pnpm --filter @workpilot/api test
