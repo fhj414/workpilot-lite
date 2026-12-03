@@ -125,7 +125,7 @@ git commit -m "chore: initialize pnpm workspace"
 - Consumes: `DATABASE_URL`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` from the ignored `.env`.
 - Produces: injectable `PrismaService`; Prisma models `Conversation` and `Message`; enum `MessageRole`.
 
-- [ ] **Step 1: Define the database container and extension initializer**
+- [x] **Step 1: Define the database container and extension initializer**
 
 Create a Compose service named `postgres` with image `pgvector/pgvector:0.8.7-pg18-trixie`, port `5432:5432`, a named volume, required environment interpolation, an init mount for `infra/init.sql`, and this health check:
 
@@ -143,7 +143,7 @@ healthcheck:
 CREATE EXTENSION IF NOT EXISTS vector;
 ```
 
-- [ ] **Step 2: Define the Prisma schema**
+- [x] **Step 2: Define the Prisma schema**
 
 Use UUID string ids, timestamps, `onDelete: Cascade`, and these indexes:
 
@@ -178,7 +178,7 @@ model Message {
 }
 ```
 
-- [ ] **Step 3: Create local credentials without committing them**
+- [x] **Step 3: Create local credentials without committing them**
 
 Copy `.env.example` to `.env`, replace descriptive placeholders with a locally generated password, and form `DATABASE_URL` from the same values. Confirm `.env` is ignored with:
 
@@ -188,7 +188,7 @@ git check-ignore .env
 
 Expected: `.env` is printed.
 
-- [ ] **Step 4: Start PostgreSQL and verify pgvector**
+- [x] **Step 4: Start PostgreSQL and verify pgvector**
 
 Run:
 
@@ -200,7 +200,7 @@ docker compose --env-file .env -f infra/docker-compose.yml exec postgres sh -c '
 
 Expected: the service is healthy and the query returns `0.8.7`.
 
-- [ ] **Step 5: Create and execute the first Prisma migration**
+- [x] **Step 5: Create and execute the first Prisma migration**
 
 Create `apps/api/prisma/migrations/20261203000000_init/migration.sql` with the PostgreSQL enum, both tables, both composite indexes, and the cascading foreign key represented by the Prisma schema. Then run:
 
@@ -214,11 +214,11 @@ pnpm --filter @workpilot/api prisma migrate status
 
 Expected: a checked-in migration is created, applied, and reported up to date.
 
-- [ ] **Step 6: Implement Prisma lifecycle integration**
+- [x] **Step 6: Implement Prisma lifecycle integration**
 
 Construct `PrismaClient` with `PrismaPg` and the validated `DATABASE_URL`; implement `OnModuleInit` and `OnModuleDestroy` to connect and disconnect. Export it from a global `DatabaseModule`.
 
-- [ ] **Step 7: Commit database infrastructure**
+- [x] **Step 7: Commit database infrastructure**
 
 ```bash
 git add infra apps/api/prisma apps/api/prisma.config.ts apps/api/src/database apps/api/src/generated
