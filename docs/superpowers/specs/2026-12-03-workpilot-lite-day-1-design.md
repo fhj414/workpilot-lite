@@ -22,14 +22,14 @@ Day 1 explicitly excludes LLM providers, LangGraph, MCP, RAG, Redis, real login,
 
 ## Runtime and Dependency Policy
 
-- Use Node.js 26, the current Active LTS line.
+- Use Node.js 24 LTS, the newest LTS line supported by stable Prisma 7.
 - Use pnpm 12, pinned through the root `packageManager` field.
 - Use stable package releases only; no canary, beta, or release-candidate versions.
 - Use Prisma 7 because Prisma 8 is not generally available.
 - Pin the database image to `pgvector/pgvector:0.8.7-pg18-trixie`.
 - Record exact installed dependency versions in the lockfile.
 
-The current machine has Node.js 22.23.2 and pnpm 8.3.1. Project metadata will declare the required versions. Implementation may use a locally available compatible Node runtime to bootstrap only if Node 26 cannot be activated, but final verification must clearly report any runtime mismatch rather than claiming full conformance.
+The current machine initially had Node.js 22.23.2 and pnpm 8.3.1. Node.js 26 is the newest Active LTS, but stable Prisma 7.10.1 rejects it and Prisma 8 is still a release candidate. The approved compatibility decision is therefore Node.js 24 LTS with pnpm 12 and stable Prisma 7; final verification must use that supported combination.
 
 ## Repository Layout
 

@@ -6,13 +6,13 @@
 
 **Architecture:** A pnpm workspace contains independently buildable web and API applications. NestJS owns identity, validation, persistence, and the mock-agent transaction; Next.js owns presentation and HTTP state. PostgreSQL is the only state store and Prisma migrations own application tables.
 
-**Tech Stack:** Node.js 26, pnpm 12, Next.js 16.2, React 19, NestJS 12, TypeScript 6, Prisma 7, PostgreSQL 18 with pgvector 0.8.7, Zod 4, Tailwind CSS 4, ESLint 9, Prettier, Vitest, Testing Library, Supertest.
+**Tech Stack:** Node.js 24 LTS, pnpm 12, Next.js 16.2, React 19, NestJS 12, TypeScript 6, Prisma 7, PostgreSQL 18 with pgvector 0.8.7, Zod 4, Tailwind CSS 4, ESLint 9, Prettier, Vitest, Testing Library, Supertest.
 
 **Spec:** `docs/superpowers/specs/2026-12-03-workpilot-lite-day-1-design.md`
 
 ## Global Constraints
 
-- Use Node.js 26 and pnpm 12 for final verification.
+- Use Node.js 24 LTS and pnpm 12 for final verification. This is the newest LTS runtime supported by stable Prisma 7; Node.js 26 would require the prohibited Prisma 8 release candidate.
 - Use stable package releases only; no canary, beta, or release-candidate packages.
 - Use Prisma 7; Prisma 8 is not generally available.
 - Pin PostgreSQL to `pgvector/pgvector:0.8.7-pg18-trixie`.
@@ -51,28 +51,28 @@
 - Create: `apps/web/vitest.setup.ts`
 
 **Interfaces:**
-- Consumes: Node.js 26 and pnpm 12.
+- Consumes: Node.js 24 LTS and pnpm 12.
 - Produces: root commands `dev`, `build`, `lint`, `typecheck`, `test`, `format`, `db:up`, `db:down`, `db:migrate`, and `db:generate`; workspace packages `@workpilot/api` and `@workpilot/web`.
 
-- [ ] **Step 1: Activate the required runtime and pin pnpm**
+- [x] **Step 1: Activate the required runtime and pin pnpm**
 
 Run:
 
 ```bash
 source "$NVM_DIR/nvm.sh"
-nvm install 26
-nvm use 26
+nvm install 24
+nvm use 24
 corepack enable
 corepack prepare pnpm@12 --activate
 node --version
 pnpm --version
 ```
 
-Expected: Node reports `v26.x.x`; pnpm reports `12.x.x`.
+Expected: Node reports `v24.x.x`; pnpm reports `12.x.x`.
 
-- [ ] **Step 2: Create the workspace manifests and shared configuration**
+- [x] **Step 2: Create the workspace manifests and shared configuration**
 
-Use a private root manifest with `packageManager: "pnpm@12"`, `engines.node: ">=26 <27"`, and scripts that delegate through `pnpm -r`. Configure `pnpm-workspace.yaml` with `apps/*`. Set `.nvmrc` to `26` and `engine-strict=true` in `.npmrc`.
+Use a private root manifest with `packageManager: "pnpm@12.26.0"`, `engines.node: ">=24 <25"`, and scripts that delegate through `pnpm -r`. Configure `pnpm-workspace.yaml` with `apps/*`. Set `.nvmrc` to `24` and `engine-strict=true` in `.npmrc`.
 
 Root database scripts must use the explicit Compose file and environment file:
 
@@ -85,11 +85,11 @@ Root database scripts must use the explicit Compose file and environment file:
 }
 ```
 
-- [ ] **Step 3: Add package manifests and strict compiler/linter/test configuration**
+- [x] **Step 3: Add package manifests and strict compiler/linter/test configuration**
 
-The API uses ESM, NestJS 12, Prisma 7, `@prisma/adapter-pg`, `pg`, Zod 4, Vitest, and Supertest. The web app uses Next.js 16.2, React 19, Tailwind 4, Vitest, jsdom, and Testing Library. Set `strict: true`, `noUncheckedIndexedAccess: true`, and `exactOptionalPropertyTypes: true` in both TypeScript configurations.
+The API uses ESM, NestJS 12, Prisma 7, `@prisma/adapter-pg`, `pg`, Zod 4, Vitest, and Supertest. The web app uses Next.js 16.2, React 19, Tailwind 4, ESLint 9, Vitest, jsdom, and Testing Library. Set `strict: true`, `noUncheckedIndexedAccess: true`, and `exactOptionalPropertyTypes: true` in both TypeScript configurations.
 
-- [ ] **Step 4: Install exact stable dependencies**
+- [x] **Step 4: Install exact stable dependencies**
 
 Run:
 
@@ -100,7 +100,7 @@ pnpm list -r --depth 0
 
 Expected: installation succeeds without prerelease versions. Inspect the output and lockfile for `alpha`, `beta`, `canary`, or `rc` package versions and replace any direct dependency that resolves to one.
 
-- [ ] **Step 5: Commit the foundation**
+- [x] **Step 5: Commit the foundation**
 
 ```bash
 git add package.json pnpm-workspace.yaml .npmrc .nvmrc .gitignore .prettierrc.json .prettierignore .env.example AGENTS.md apps

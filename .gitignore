@@ -1,1 +1,15 @@
 .worktrees/
+node_modules/
+.pnpm-store/
+.next/
+dist/
+coverage/
+*.tsbuildinfo
+.env
+.env.local
+.env.*.local
+!.env.example
+!.env.local.example
+apps/api/src/generated/prisma/
+.DS_Store
+pnpm-debug.log*
