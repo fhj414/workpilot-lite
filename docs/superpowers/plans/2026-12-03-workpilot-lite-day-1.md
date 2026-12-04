@@ -514,7 +514,7 @@ Expected: all targeted web data tests pass.
 - Consumes: `useConversations`, `useMessages`, and typed entities.
 - Produces: responsive Day 1 workspace at `/` with create/select/send/loading/error behavior.
 
-- [ ] **Step 1: Write failing shell interaction tests**
+- [x] **Step 1: Write failing shell interaction tests**
 
 Mock only the HTTP client boundary. Verify:
 
@@ -530,15 +530,15 @@ Mock only the HTTP client boundary. Verify:
 
 Run the targeted test and confirm missing-component failures.
 
-- [ ] **Step 2: Implement semantic components with focused responsibilities**
+- [x] **Step 2: Implement semantic components with focused responsibilities**
 
 Keep selected conversation state in `WorkPilotShell`. Keep draft state in `MessageComposer`. Pass `onSend(content): Promise<boolean>` so the composer clears only when the hook reports success.
 
-- [ ] **Step 3: Implement Tailwind 4 styling and responsive behavior**
+- [x] **Step 3: Implement Tailwind 4 styling and responsive behavior**
 
 Use CSS theme tokens for navy/slate surfaces, an indigo primary action, neutral message surfaces, clear focus rings, and a mobile layout that stacks the sidebar above the workspace. Avoid animation that delays interaction.
 
-- [ ] **Step 4: Verify interactions and accessibility states**
+- [x] **Step 4: Verify interactions and accessibility states**
 
 Run:
 
@@ -549,7 +549,7 @@ pnpm --filter @workpilot/web typecheck
 
 Expected: the interaction test passes and TypeScript reports no errors.
 
-- [ ] **Step 5: Commit the interface**
+- [x] **Step 5: Commit the interface**
 
 ```bash
 git add apps/web/src apps/web/public

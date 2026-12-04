@@ -1,0 +1,126 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { WorkPilotApi } from '@/lib/api-client';
+import type { Conversation, CreateMessageResult, Message } from '@/lib/types';
+import { WorkPilotShell } from './workpilot-shell';
+
+const conversation: Conversation = {
+  id: 'conversation-1',
+  tenantId: 'demo-tenant',
+  userId: 'demo-user',
+  title: '周报整理',
+  createdAt: '2026-12-03T10:00:00.000Z',
+  updatedAt: '2026-12-03T10:00:00.000Z',
+};
+const userMessage: Message = {
+  id: 'message-1',
+  conversationId: conversation.id,
+  role: 'user',
+  content: '整理本周进展',
+  createdAt: '2026-12-03T10:01:00.000Z',
+};
+const assistantMessage: Message = {
+  ...userMessage,
+  id: 'message-2',
+  role: 'assistant',
+  content: '这是 WorkPilot 的模拟回复。',
+};
+
+function createApi(overrides: Partial<WorkPilotApi> = {}): WorkPilotApi {
+  return {
+    listConversations: vi.fn().mockResolvedValue([conversation]),
+    createConversation: vi.fn().mockResolvedValue({
+      ...conversation,
+      id: 'conversation-2',
+      title: '新会话',
+    }),
+    listMessages: vi.fn().mockResolvedValue([userMessage, assistantMessage]),
+    createMessage: vi.fn().mockResolvedValue({ userMessage, assistantMessage }),
+    ...overrides,
+  };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise;
+  });
+  return { promise, resolve };
+}
+
+afterEach(cleanup);
+
+describe('WorkPilotShell', () => {
+  it('loads history, shows welcome, and switches to persisted messages', async () => {
+    const api = createApi();
+    const user = userEvent.setup();
+    render(<WorkPilotShell client={api} />);
+
+    expect(screen.getByRole('heading', { name: '欢迎使用 WorkPilot' })).toBeInTheDocument();
+    const history = await screen.findByRole('button', { name: /周报整理/ });
+    expect(api.listConversations).toHaveBeenCalledOnce();
+
+    await user.click(history);
+    expect(await screen.findByLabelText('用户消息')).toHaveTextContent('整理本周进展');
+    expect(screen.getByLabelText('AI 消息')).toHaveTextContent('这是 WorkPilot 的模拟回复。');
+    expect(api.listMessages).toHaveBeenCalledWith(conversation.id);
+  });
+
+  it('creates and selects a new conversation', async () => {
+    const api = createApi({ listMessages: vi.fn().mockResolvedValue([]) });
+    const user = userEvent.setup();
+    render(<WorkPilotShell client={api} />);
+    await screen.findByRole('button', { name: /周报整理/ });
+
+    await user.click(screen.getByRole('button', { name: '新建会话' }));
+
+    expect(api.createConversation).toHaveBeenCalledOnce();
+    expect(await screen.findByRole('heading', { name: '新会话' })).toBeInTheDocument();
+    expect(api.listMessages).toHaveBeenCalledWith('conversation-2');
+  });
+
+  it('rejects whitespace locally and blocks duplicate pending submission', async () => {
+    const pending = deferred<CreateMessageResult>();
+    const createMessage = vi.fn<WorkPilotApi['createMessage']>().mockReturnValue(pending.promise);
+    const api = createApi({ createMessage });
+    const user = userEvent.setup();
+    render(<WorkPilotShell client={api} />);
+    await user.click(await screen.findByRole('button', { name: /周报整理/ }));
+    const textbox = await screen.findByRole('textbox', { name: '输入消息' });
+
+    await user.type(textbox, '   ');
+    await user.click(screen.getByRole('button', { name: '发送消息' }));
+    expect(createMessage).not.toHaveBeenCalled();
+
+    await user.clear(textbox);
+    await user.type(textbox, '生成摘要');
+    await user.click(screen.getByRole('button', { name: '发送消息' }));
+    expect(screen.getByRole('button', { name: '正在发送' })).toBeDisabled();
+    expect(textbox).toBeDisabled();
+    expect(createMessage).toHaveBeenCalledOnce();
+
+    pending.resolve({
+      userMessage: { ...userMessage, id: 'message-3', content: '生成摘要' },
+      assistantMessage: { ...assistantMessage, id: 'message-4', content: '摘要已生成。' },
+    });
+    expect(await screen.findByText('摘要已生成。')).toBeInTheDocument();
+    expect(textbox).toHaveValue('');
+  });
+
+  it('shows an API error and preserves the draft', async () => {
+    const api = createApi({
+      createMessage: vi.fn().mockRejectedValue(new Error('服务暂时不可用')),
+    });
+    const user = userEvent.setup();
+    render(<WorkPilotShell client={api} />);
+    await user.click(await screen.findByRole('button', { name: /周报整理/ }));
+    const textbox = await screen.findByRole('textbox', { name: '输入消息' });
+
+    await user.type(textbox, '不要丢失这段草稿');
+    await user.click(screen.getByRole('button', { name: '发送消息' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('服务暂时不可用');
+    await waitFor(() => expect(textbox).toHaveValue('不要丢失这段草稿'));
+  });
+});
