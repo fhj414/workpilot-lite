@@ -19,6 +19,7 @@ function createApi(overrides: Partial<WorkPilotApi> = {}): WorkPilotApi {
     createConversation: vi.fn().mockResolvedValue(firstConversation),
     listMessages: vi.fn().mockResolvedValue([]),
     createMessage: vi.fn(),
+    streamMessage: vi.fn(),
     ...overrides,
   };
 }

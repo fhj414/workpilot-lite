@@ -22,6 +22,24 @@ export interface CreateMessageResult {
   assistantMessage: Message;
 }
 
+export type AgentIntent = 'policy_question' | 'travel_request' | 'general_chat';
+
+export type AgentStreamEvent =
+  | { type: 'run_started'; runId: string }
+  | { type: 'agent_status'; node: string; message: string }
+  | { type: 'tool_started'; name: string; label: string }
+  | { type: 'tool_completed'; name: string; label: string }
+  | { type: 'token'; content: string }
+  | {
+      type: 'completed';
+      userMessage: Message;
+      assistantMessage: Message;
+      intent: AgentIntent;
+      toolCallCount: number;
+    };
+
+export type CompletedAgentStreamEvent = Extract<AgentStreamEvent, { type: 'completed' }>;
+
 export interface ErrorResponse {
   statusCode: number;
   code: string;

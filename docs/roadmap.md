@@ -11,22 +11,24 @@
 
 ## Day 2 — LangGraph runtime boundary
 
-Replace `MockAgentService` with a minimal LangGraph adapter while preserving the current controller, identity, and persistence contracts. Introduce only the runtime concepts needed by the first graph: typed state, one model node, runtime errors, and observable execution metadata. Keep tool calling, RAG, and multi-agent routing out until a concrete use case requires them.
+Implemented as a single-agent vertical slice while preserving the Day 1 identity and persistence contracts:
 
-Recommended migration sequence:
+- explicit typed `StateGraph` with intent, messages, and bounded tool-call state
+- structured intent routing for policy, travel, and general chat
+- three local, tested tools behind per-intent server allowlists
+- ChatOpenAI-compatible provider configuration without mock fallback
+- PostgreSQL conversation history conversion and final-answer persistence
+- POST SSE tokens, graph status, tool lifecycle, completion, and sanitized error events
+- chunk-safe Web streaming with real backend-derived activity UI
 
-1. Define a narrow `AgentRuntime` interface from the existing `generateReply` behavior.
-2. Add the first LangGraph graph behind that interface and retain a deterministic fake for tests.
-3. Persist runtime identifiers alongside messages only when resume/checkpoint work starts.
-4. Add contract and failure-path tests before switching the default provider.
+Runtime identifiers and internal tool messages are intentionally not persisted until checkpoint/resume work.
 
-## Day 3 — Tools, knowledge, and resumability
+## Day 3 — Knowledge and external tool integration
 
-- constrained router and tool-calling contract
-- first MCP integration with allowlisted tools
-- RAG ingestion/retrieval with pgvector and tenant-scoped filters
-- checkpoints, resume behavior, idempotency keys, retries, and audit events
-- human-in-the-loop approval at explicit high-risk tool boundaries
+- tenant-scoped RAG ingestion and retrieval with pgvector
+- first MCP integration behind the existing allowlist and tool registry
+- prompt-injection boundaries for retrieved documents and external tool results
+- retrieval citations, ingestion status, and focused evaluation fixtures
 
 These capabilities should be delivered vertically rather than as an abstract framework: one supported tool and one supported knowledge workflow first.
 
@@ -35,6 +37,8 @@ These capabilities should be delivered vertically rather than as an abstract fra
 - replace `DemoIdentityProvider` with real authentication
 - derive tenant and user ownership from verified server claims
 - RBAC policy enforcement and cross-tenant isolation tests
+- checkpoints, resume behavior, idempotency keys, retries, and audit events
+- human-in-the-loop approval at explicit high-risk tool boundaries
 - administrator-facing audit visibility where required
 - secrets, retention, rate limiting, and deployment hardening
 

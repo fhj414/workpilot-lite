@@ -28,7 +28,15 @@ export function MessageBubble({ message }: { message: Message }) {
               : 'rounded-bl-md border border-slate-200 bg-white text-slate-700'
         }`}
       >
-        <p className="whitespace-pre-wrap break-words">{message.content}</p>
+        {message.content ? (
+          <p className="whitespace-pre-wrap break-words">{message.content}</p>
+        ) : (
+          <span className="inline-flex items-center gap-1" aria-label="正在生成回答">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-400" />
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-400 [animation-delay:120ms]" />
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-400 [animation-delay:240ms]" />
+          </span>
+        )}
       </div>
     </article>
   );

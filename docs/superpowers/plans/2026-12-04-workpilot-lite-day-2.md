@@ -25,6 +25,7 @@
 ### Task 1: Stable dependencies and model configuration
 
 **Files:**
+
 - Modify: `apps/api/package.json`
 - Modify: `pnpm-lock.yaml`
 - Modify: `.env.example`
@@ -34,6 +35,7 @@
 - Test: `apps/api/src/agent/llm/llm-provider.service.spec.ts`
 
 **Interfaces:**
+
 - Produces `LLMProviderService.classifyIntent(messages)` and `LLMProviderService.invokeAgent(messages, tools, options)`.
 - Produces `LLMConfigurationError` for missing `LLM_API_KEY`/`LLM_MODEL`.
 
@@ -46,6 +48,7 @@
 ### Task 2: Deterministic business tools
 
 **Files:**
+
 - Create: `apps/api/src/agent/tools/search-company-policy.tool.ts`
 - Create: `apps/api/src/agent/tools/calculate-travel-budget.tool.ts`
 - Create: `apps/api/src/agent/tools/prepare-travel-application.tool.ts`
@@ -53,6 +56,7 @@
 - Test: matching `*.spec.ts` files in `apps/api/src/agent/tools/`
 
 **Interfaces:**
+
 - Produces `searchCompanyPolicyTool`, `calculateTravelBudgetTool`, `prepareTravelApplicationTool`.
 - Produces `ToolRegistry.getAllowedTools(intent)` and `ToolRegistry.isAllowed(intent, name)`.
 
@@ -65,6 +69,7 @@
 ### Task 3: State, router, and graph loop
 
 **Files:**
+
 - Create: `apps/api/src/agent/graph/agent.state.ts`
 - Create: `apps/api/src/agent/graph/intent-router.ts`
 - Create: `apps/api/src/agent/graph/agent.graph.ts`
@@ -73,6 +78,7 @@
 - Test: `apps/api/src/agent/graph/agent.graph.spec.ts`
 
 **Interfaces:**
+
 - Produces `AgentState` with reduced `messages`, `intent`, and additive `toolCallCount`.
 - Produces `createAgentGraph({ modelProvider, toolRegistry, onEvent })` returning a compiled graph.
 
@@ -85,6 +91,7 @@
 ### Task 4: Runtime context and event stream
 
 **Files:**
+
 - Create: `apps/api/src/agent/agent-runtime.types.ts`
 - Create: `apps/api/src/agent/agent-runtime.service.ts`
 - Test: `apps/api/src/agent/agent-runtime.service.spec.ts`
@@ -93,6 +100,7 @@
 - Delete: `apps/api/src/agent/mock-agent.service.spec.ts`
 
 **Interfaces:**
+
 - Produces `AgentRuntimeService.run({ history, content, signal, onEvent })` returning `{ content, intent, toolCallCount }`.
 - Emits typed internal events that map one-to-one to the SSE protocol.
 
@@ -105,6 +113,7 @@
 ### Task 5: Shared JSON/SSE conversation execution
 
 **Files:**
+
 - Modify: `apps/api/src/conversations/conversations.service.ts`
 - Modify: `apps/api/src/conversations/conversations.controller.ts`
 - Create: `apps/api/src/conversations/sse-event.ts`
@@ -112,6 +121,7 @@
 - Modify: `apps/api/test/api.e2e-spec.ts`
 
 **Interfaces:**
+
 - `createMessage(id, input)` and `streamMessage(id, input, observer)` both call one private execution method.
 - Controller adds `POST /conversations/:id/messages/stream` with POST body validation and SSE response framing.
 
@@ -124,6 +134,7 @@
 ### Task 6: Chunk-safe web SSE client
 
 **Files:**
+
 - Modify: `apps/web/src/lib/types.ts`
 - Modify: `apps/web/src/lib/api-client.ts`
 - Create: `apps/web/src/lib/sse-parser.ts`
@@ -131,6 +142,7 @@
 - Modify: `apps/web/src/lib/api-client.spec.ts`
 
 **Interfaces:**
+
 - Produces `parseSseStream(stream, onEvent)` with carry-over across arbitrary chunks.
 - Adds `WorkPilotApi.streamMessage(conversationId, input, handlers, signal?)`.
 
@@ -142,6 +154,7 @@
 ### Task 7: Real-time hook and UI states
 
 **Files:**
+
 - Modify: `apps/web/src/hooks/use-messages.ts`
 - Modify: `apps/web/src/hooks/use-messages.spec.tsx`
 - Modify: `apps/web/src/components/chat-panel.tsx`
@@ -151,6 +164,7 @@
 - Create: `apps/web/src/components/agent-activity.tsx`
 
 **Interfaces:**
+
 - `useMessages` additionally returns `agentActivity` derived only from backend events.
 - Optimistic user/assistant entries are replaced by persisted messages from `completed`.
 
@@ -163,12 +177,14 @@
 ### Task 8: Documentation and full verification
 
 **Files:**
+
 - Modify: `AGENTS.md`
 - Modify: `README.md`
 - Modify: `docs/architecture.md`
 - Modify: `docs/roadmap.md`
 
 **Interfaces:**
+
 - Documents exact LLM variables, SSE event contract, compatibility caveat, startup commands, and Day 2 boundaries.
 
 - [ ] Update docs and `.env.example`; state explicitly that provider tool calling and structured output require manual compatibility verification.
@@ -178,4 +194,3 @@
 - [ ] Run `pnpm build` and `pnpm format:check`; fix all failures.
 - [ ] If credentials are configured, manually exercise general chat, policy search, and travel budget via SSE; otherwise record the manual model run as not executed because credentials are absent.
 - [ ] Inspect `git diff`, verify `.env` and secrets are untracked, and prepare the Day 2 delivery report.
-

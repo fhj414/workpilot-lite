@@ -77,4 +77,70 @@ describe('api client', () => {
       message: '无法连接到服务，请确认 API 已启动后重试。',
     });
   });
+
+  it('posts a message with fetch streaming and dispatches typed SSE events', async () => {
+    const streamBody = new TextEncoder().encode(
+      'event: agent_status\ndata: {"node":"agent","message":"正在整理回答"}\n\n' +
+        'event: token\ndata: {"content":"你好"}\n\n' +
+        'event: completed\ndata: {"userMessage":{"id":"u1"},"assistantMessage":{"id":"a1"},"intent":"general_chat","toolCallCount":0}\n\n',
+    );
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        new Response(streamBody, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const client = createApiClient('http://localhost:4000/api/v1');
+    const events: unknown[] = [];
+    const abortController = new AbortController();
+
+    const completed = await client.streamMessage(
+      'conversation/with spaces',
+      { content: 'hello' },
+      (event) => {
+        events.push(event);
+      },
+      abortController.signal,
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://localhost:4000/api/v1/conversations/conversation%2Fwith%20spaces/messages/stream',
+      {
+        method: 'POST',
+        headers: { Accept: 'text/event-stream', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: 'hello' }),
+        signal: abortController.signal,
+      },
+    );
+    expect(events).toEqual([
+      { type: 'agent_status', node: 'agent', message: '正在整理回答' },
+      { type: 'token', content: '你好' },
+      expect.objectContaining({ type: 'completed', intent: 'general_chat' }),
+    ]);
+    expect(completed).toMatchObject({ type: 'completed', toolCallCount: 0 });
+  });
+
+  it('turns a sanitized SSE error event into ApiError', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(
+          new Response(
+            'event: error\ndata: {"code":"CONFIGURATION_ERROR","message":"模型服务尚未配置"}\n\n',
+            { status: 200, headers: { 'content-type': 'text/event-stream' } },
+          ),
+        ),
+    );
+    const client = createApiClient('http://localhost:4000/api/v1');
+
+    await expect(
+      client.streamMessage('conversation-1', { content: 'hello' }, () => undefined),
+    ).rejects.toMatchObject<ApiError>({
+      name: 'ApiError',
+      status: 200,
+      code: 'CONFIGURATION_ERROR',
+      message: '模型服务尚未配置',
+    });
+  });
 });

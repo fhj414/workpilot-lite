@@ -1,6 +1,6 @@
 # WorkPilot Lite
 
-WorkPilot Lite is a Day 1 enterprise AI collaboration workspace: a Next.js chat UI backed by a NestJS API and real PostgreSQL persistence. The current agent is deterministic and mocked by design; no external LLM or API key is required.
+WorkPilot Lite is a Day 2 enterprise AI collaboration workspace: a Next.js streaming chat UI backed by a NestJS API, an explicit LangGraph.js agent runtime, allowlisted local tools, and real PostgreSQL conversation persistence.
 
 ## Prerequisites
 
@@ -23,6 +23,18 @@ cp .env.example .env
 ```
 
 Edit `.env` and replace `POSTGRES_PASSWORD` in both that variable and `DATABASE_URL` with the same local secret. Do not commit `.env`.
+
+Configure the server-only model variables before sending chat messages:
+
+```dotenv
+LLM_API_KEY=your-server-side-key
+LLM_BASE_URL=
+LLM_MODEL=a-tool-calling-model
+LLM_TIMEOUT_MS=30000
+LLM_MAX_RETRIES=2
+```
+
+`LLM_BASE_URL` is optional and targets an OpenAI-compatible Chat Completions endpoint. The selected provider/model must actually support tool calling and structured output; compatibility is not assumed merely because ordinary chat completion works. Missing configuration returns a clear error and never falls back to the Day 1 mock.
 
 If local port 5432 is already in use, set `POSTGRES_PORT=5433` and change the port in `DATABASE_URL` to `5433`. This changes only the host port; the container still listens on 5432.
 
@@ -56,17 +68,18 @@ pnpm dev
 - API: <http://localhost:4000/api/v1>
 - health: <http://localhost:4000/api/v1/health>
 
-The Web and API both read configuration from the repository-root `.env`. Normal Docker restarts preserve conversations in the named volume.
+The Web and API both read configuration from the repository-root `.env`. Model credentials remain in the API process and must never use a `NEXT_PUBLIC_` name. Normal Docker restarts preserve conversations in the named volume.
 
 ## API
 
-| Method | Route                                | Purpose                                        |
-| ------ | ------------------------------------ | ---------------------------------------------- |
-| `GET`  | `/api/v1/health`                     | Verify API and database readiness              |
-| `GET`  | `/api/v1/conversations`              | List the current demo identity's conversations |
-| `POST` | `/api/v1/conversations`              | Create a conversation                          |
-| `GET`  | `/api/v1/conversations/:id/messages` | List messages for an owned conversation        |
-| `POST` | `/api/v1/conversations/:id/messages` | Persist a user message and Mock Agent reply    |
+| Method | Route                                       | Purpose                                              |
+| ------ | ------------------------------------------- | ---------------------------------------------------- |
+| `GET`  | `/api/v1/health`                            | Verify API and database readiness                    |
+| `GET`  | `/api/v1/conversations`                     | List the current demo identity's conversations       |
+| `POST` | `/api/v1/conversations`                     | Create a conversation                                |
+| `GET`  | `/api/v1/conversations/:id/messages`        | List messages for an owned conversation              |
+| `POST` | `/api/v1/conversations/:id/messages`        | Run the Agent and return a persisted JSON exchange   |
+| `POST` | `/api/v1/conversations/:id/messages/stream` | Run the same Agent with SSE tokens and status events |
 
 Example:
 
@@ -80,22 +93,40 @@ curl --fail -X POST http://localhost:4000/api/v1/conversations \
 curl --fail -X POST http://localhost:4000/api/v1/conversations/CONVERSATION_ID/messages \
   -H 'Content-Type: application/json' \
   -d '{"content":"请总结本周工作"}'
+
+curl -N -X POST http://localhost:4000/api/v1/conversations/CONVERSATION_ID/messages/stream \
+  -H 'Accept: text/event-stream' \
+  -H 'Content-Type: application/json' \
+  -d '{"content":"查询模拟住宿制度并计算三天差旅预算"}'
 ```
+
+The stream emits `run_started`, `agent_status`, `tool_started`, `tool_completed`, `token`, `completed`, and sanitized `error` events. Only the final user and assistant messages are persisted; internal `ToolMessage`s remain inside the current graph run.
 
 `tenantId` and `userId` are never accepted from the client as ownership authority.
 
-> **Development identity warning:** `DemoIdentityProvider` is not login or authentication. It supplies one fixed server-side identity for Day 1 development only and is scheduled for replacement with real authentication and RBAC on Day 4.
+> **Development identity warning:** `DemoIdentityProvider` is not login or authentication. It supplies one fixed server-side identity for local Day 2 development only and is scheduled for replacement with real authentication and RBAC on Day 4.
 
 ## Verification
 
-Start PostgreSQL and apply migrations before running the full suite:
+Start PostgreSQL and apply migrations before running verification. E2E tests deliberately refuse to clear a database unless its name ends with `_test`:
 
 ```bash
 pnpm lint
 pnpm typecheck
-pnpm test
 pnpm build
+
+# Unit and Web tests
+pnpm --filter @workpilot/api test:unit
+pnpm --filter @workpilot/web test
+
+# E2E: create workpilot_test once, migrate it, then run with the isolated URL
+docker compose --env-file .env -f infra/docker-compose.yml exec postgres \
+  createdb -U workpilot workpilot_test
+DATABASE_URL="$TEST_DATABASE_URL" pnpm --filter @workpilot/api prisma:migrate
+DATABASE_URL="$TEST_DATABASE_URL" pnpm test
 ```
+
+If `workpilot_test` already exists, `createdb` reports that fact and can be skipped. Never point E2E at `workpilot`; the test guard will stop before deletion.
 
 `pnpm test` includes API unit tests, Web component/hook tests, and API integration tests against PostgreSQL. Run narrower suites with:
 
@@ -127,8 +158,8 @@ The `--volumes` command permanently deletes all local WorkPilot database data. I
 
 ```text
 apps/
-  api/    NestJS, Zod, Prisma, unit and PostgreSQL integration tests
-  web/    Next.js App Router, React, Tailwind CSS, hooks and UI tests
+  api/    NestJS, LangGraph, Zod, Prisma, tools, unit and PostgreSQL integration tests
+  web/    Next.js App Router, React, Tailwind CSS, streaming hooks and UI tests
 infra/    Docker Compose and pgvector initialization
 docs/     Architecture, roadmap, approved design, and implementation plan
 ```

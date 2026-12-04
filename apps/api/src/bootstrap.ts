@@ -5,8 +5,7 @@ import type { INestApplication } from '@nestjs/common';
 import { AppModule } from './app.module.js';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
 
-export async function createApplication(): Promise<INestApplication> {
-  const app = await NestFactory.create(AppModule);
+export function configureApplication(app: INestApplication): INestApplication {
   const configService = app.get(ConfigService);
 
   app.setGlobalPrefix('api/v1');
@@ -17,4 +16,8 @@ export async function createApplication(): Promise<INestApplication> {
   app.useGlobalFilters(new HttpExceptionFilter());
 
   return app;
+}
+
+export async function createApplication(): Promise<INestApplication> {
+  return configureApplication(await NestFactory.create(AppModule));
 }

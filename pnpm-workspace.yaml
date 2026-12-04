@@ -5,3 +5,9 @@ allowBuilds:
   '@prisma/engines': true
   prisma: true
   sharp: true
+
+minimumReleaseAgeExclude:
+  - '@langchain/core@1.5.2'
+
+overrides:
+  '@langchain/core': 1.5.2

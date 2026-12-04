@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { MockAgentService } from '../agent/mock-agent.service.js';
+import { AgentRuntimeService } from '../agent/agent-runtime.service.js';
+import type { AgentRuntimeEvent, AgentRuntimeResult } from '../agent/agent-runtime.types.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { DemoIdentityProvider, type DemoIdentity } from '../identity/demo-identity.provider.js';
 import type { CreateConversationInput, CreateMessageInput } from './conversation.schemas.js';
@@ -9,7 +10,7 @@ export class ConversationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly identityProvider: DemoIdentityProvider,
-    private readonly mockAgent: MockAgentService,
+    private readonly agentRuntime: AgentRuntimeService,
   ) {}
 
   list() {
@@ -39,11 +40,43 @@ export class ConversationsService {
   }
 
   async createMessage(conversationId: string, input: CreateMessageInput) {
+    const result = await this.executeMessage(conversationId, input);
+    return { userMessage: result.userMessage, assistantMessage: result.assistantMessage };
+  }
+
+  streamMessage(
+    conversationId: string,
+    input: CreateMessageInput,
+    options: {
+      signal?: AbortSignal;
+      onEvent?: (event: AgentRuntimeEvent) => void | Promise<void>;
+    },
+  ) {
+    return this.executeMessage(conversationId, input, options);
+  }
+
+  private async executeMessage(
+    conversationId: string,
+    input: CreateMessageInput,
+    options: {
+      signal?: AbortSignal;
+      onEvent?: (event: AgentRuntimeEvent) => void | Promise<void>;
+    } = {},
+  ) {
     const identity = this.identityProvider.getIdentity();
     await this.assertOwned(conversationId, identity);
-    const reply = await this.mockAgent.generateReply(input.content);
+    const history = await this.prisma.message.findMany({
+      where: { conversationId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    const runtime = await this.agentRuntime.run({
+      history: history.map(({ role, content }) => ({ role, content })),
+      content: input.content,
+      ...(options.signal ? { signal: options.signal } : {}),
+      ...(options.onEvent ? { onEvent: options.onEvent } : {}),
+    });
 
-    return this.prisma.$transaction(async (transaction) => {
+    const messages = await this.prisma.$transaction(async (transaction) => {
       const userMessage = await transaction.message.create({
         data: {
           conversationId,
@@ -55,7 +88,7 @@ export class ConversationsService {
         data: {
           conversationId,
           role: 'assistant',
-          content: reply,
+          content: runtime.content,
         },
       });
       await transaction.conversation.updateMany({
@@ -65,6 +98,12 @@ export class ConversationsService {
 
       return { userMessage, assistantMessage };
     });
+
+    return { ...messages, runtime } satisfies {
+      userMessage: typeof messages.userMessage;
+      assistantMessage: typeof messages.assistantMessage;
+      runtime: AgentRuntimeResult;
+    };
   }
 
   private async assertOwned(conversationId: string, identity?: DemoIdentity) {

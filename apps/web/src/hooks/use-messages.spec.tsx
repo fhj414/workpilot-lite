@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { WorkPilotApi } from '@/lib/api-client';
-import type { Message } from '@/lib/types';
+import type { CompletedAgentStreamEvent, Message } from '@/lib/types';
 import { useMessages } from './use-messages';
 
 const userMessage: Message = {
@@ -24,6 +24,17 @@ function createApi(overrides: Partial<WorkPilotApi> = {}): WorkPilotApi {
     createConversation: vi.fn(),
     listMessages: vi.fn().mockResolvedValue([]),
     createMessage: vi.fn().mockResolvedValue({ userMessage, assistantMessage }),
+    streamMessage: vi.fn(async (_conversationId, _input, onEvent) => {
+      const completed: CompletedAgentStreamEvent = {
+        type: 'completed',
+        userMessage,
+        assistantMessage,
+        intent: 'general_chat',
+        toolCallCount: 0,
+      };
+      await onEvent(completed);
+      return completed;
+    }),
     ...overrides,
   };
 }
@@ -57,19 +68,25 @@ describe('useMessages', () => {
   });
 
   it('rejects empty content locally', async () => {
-    const createMessage = vi.fn<WorkPilotApi['createMessage']>();
-    const api = createApi({ createMessage });
+    const streamMessage = vi.fn<WorkPilotApi['streamMessage']>();
+    const api = createApi({ streamMessage });
     const { result } = renderHook(() => useMessages('conversation-1', api));
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     await expect(result.current.sendMessage('   ')).resolves.toBe(false);
-    expect(createMessage).not.toHaveBeenCalled();
+    expect(streamMessage).not.toHaveBeenCalled();
   });
 
   it('blocks duplicate pending sends and appends both returned messages', async () => {
-    const pending = deferred<{ userMessage: Message; assistantMessage: Message }>();
-    const createMessage = vi.fn<WorkPilotApi['createMessage']>().mockReturnValue(pending.promise);
-    const api = createApi({ createMessage });
+    const pending = deferred<CompletedAgentStreamEvent>();
+    const streamMessage = vi.fn<WorkPilotApi['streamMessage']>(
+      async (_conversationId, _input, onEvent) => {
+        const completed = await pending.promise;
+        await onEvent(completed);
+        return completed;
+      },
+    );
+    const api = createApi({ streamMessage });
     const { result } = renderHook(() => useMessages('conversation-1', api));
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
@@ -79,11 +96,22 @@ describe('useMessages', () => {
     });
     await waitFor(() => expect(result.current.isSending).toBe(true));
     await expect(result.current.sendMessage('重复提交')).resolves.toBe(false);
-    expect(createMessage).toHaveBeenCalledTimes(1);
-    expect(createMessage).toHaveBeenCalledWith('conversation-1', { content: '请总结项目' });
+    expect(streamMessage).toHaveBeenCalledTimes(1);
+    expect(streamMessage).toHaveBeenCalledWith(
+      'conversation-1',
+      { content: '请总结项目' },
+      expect.any(Function),
+      expect.any(AbortSignal),
+    );
 
     await act(async () => {
-      pending.resolve({ userMessage, assistantMessage });
+      pending.resolve({
+        type: 'completed',
+        userMessage,
+        assistantMessage,
+        intent: 'general_chat',
+        toolCallCount: 0,
+      });
       await firstSend;
     });
     expect(result.current.messages).toEqual([userMessage, assistantMessage]);
@@ -92,7 +120,7 @@ describe('useMessages', () => {
 
   it('returns false and exposes an error so the composer can preserve its draft', async () => {
     const api = createApi({
-      createMessage: vi.fn().mockRejectedValue(new Error('发送失败')),
+      streamMessage: vi.fn().mockRejectedValue(new Error('发送失败')),
     });
     const { result } = renderHook(() => useMessages('conversation-1', api));
     await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -104,6 +132,40 @@ describe('useMessages', () => {
 
     expect(sent).toBe(false);
     expect(result.current.error).toBe('发送失败');
+  });
+
+  it('updates the temporary assistant message and activity from backend stream events', async () => {
+    const streamMessage = vi.fn<WorkPilotApi['streamMessage']>(
+      async (_conversationId, _input, onEvent) => {
+        await onEvent({ type: 'agent_status', node: 'intent_router', message: '正在分析问题' });
+        await onEvent({
+          type: 'tool_started',
+          name: 'search_company_policy',
+          label: '正在查询企业制度',
+        });
+        await onEvent({ type: 'token', content: '模拟' });
+        await onEvent({ type: 'token', content: '制度回答' });
+        const completed: CompletedAgentStreamEvent = {
+          type: 'completed',
+          userMessage,
+          assistantMessage: { ...assistantMessage, content: '模拟制度回答' },
+          intent: 'policy_question',
+          toolCallCount: 1,
+        };
+        await onEvent(completed);
+        return completed;
+      },
+    );
+    const api = createApi({ streamMessage });
+    const { result } = renderHook(() => useMessages('conversation-1', api));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    await act(async () => {
+      await result.current.sendMessage('查询制度');
+    });
+
+    expect(result.current.messages.at(-1)?.content).toBe('模拟制度回答');
+    expect(result.current.agentActivity).toBeNull();
   });
 
   it('ignores a stale response from the previously selected conversation', async () => {

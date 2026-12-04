@@ -1,8 +1,8 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WorkPilotApi } from '@/lib/api-client';
-import type { Conversation, CreateMessageResult, Message } from '@/lib/types';
+import type { CompletedAgentStreamEvent, Conversation, Message } from '@/lib/types';
 import { WorkPilotShell } from './workpilot-shell';
 
 const conversation: Conversation = {
@@ -37,6 +37,17 @@ function createApi(overrides: Partial<WorkPilotApi> = {}): WorkPilotApi {
     }),
     listMessages: vi.fn().mockResolvedValue([userMessage, assistantMessage]),
     createMessage: vi.fn().mockResolvedValue({ userMessage, assistantMessage }),
+    streamMessage: vi.fn(async (_conversationId, _input, onEvent) => {
+      const completed: CompletedAgentStreamEvent = {
+        type: 'completed',
+        userMessage,
+        assistantMessage,
+        intent: 'general_chat',
+        toolCallCount: 0,
+      };
+      await onEvent(completed);
+      return completed;
+    }),
     ...overrides,
   };
 }
@@ -81,9 +92,15 @@ describe('WorkPilotShell', () => {
   });
 
   it('rejects whitespace locally and blocks duplicate pending submission', async () => {
-    const pending = deferred<CreateMessageResult>();
-    const createMessage = vi.fn<WorkPilotApi['createMessage']>().mockReturnValue(pending.promise);
-    const api = createApi({ createMessage });
+    const pending = deferred<CompletedAgentStreamEvent>();
+    const streamMessage = vi.fn<WorkPilotApi['streamMessage']>(
+      async (_conversationId, _input, onEvent) => {
+        const completed = await pending.promise;
+        await onEvent(completed);
+        return completed;
+      },
+    );
+    const api = createApi({ streamMessage });
     const user = userEvent.setup();
     render(<WorkPilotShell client={api} />);
     await user.click(await screen.findByRole('button', { name: /周报整理/ }));
@@ -91,18 +108,21 @@ describe('WorkPilotShell', () => {
 
     await user.type(textbox, '   ');
     await user.click(screen.getByRole('button', { name: '发送消息' }));
-    expect(createMessage).not.toHaveBeenCalled();
+    expect(streamMessage).not.toHaveBeenCalled();
 
     await user.clear(textbox);
     await user.type(textbox, '生成摘要');
     await user.click(screen.getByRole('button', { name: '发送消息' }));
     expect(screen.getByRole('button', { name: '正在发送' })).toBeDisabled();
     expect(textbox).toBeDisabled();
-    expect(createMessage).toHaveBeenCalledOnce();
+    expect(streamMessage).toHaveBeenCalledOnce();
 
     pending.resolve({
+      type: 'completed',
       userMessage: { ...userMessage, id: 'message-3', content: '生成摘要' },
       assistantMessage: { ...assistantMessage, id: 'message-4', content: '摘要已生成。' },
+      intent: 'general_chat',
+      toolCallCount: 0,
     });
     expect(await screen.findByText('摘要已生成。')).toBeInTheDocument();
     expect(textbox).toHaveValue('');
@@ -111,7 +131,7 @@ describe('WorkPilotShell', () => {
 
   it('shows an API error and preserves the draft', async () => {
     const api = createApi({
-      createMessage: vi.fn().mockRejectedValue(new Error('服务暂时不可用')),
+      streamMessage: vi.fn().mockRejectedValue(new Error('服务暂时不可用')),
     });
     const user = userEvent.setup();
     render(<WorkPilotShell client={api} />);
@@ -123,5 +143,46 @@ describe('WorkPilotShell', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('服务暂时不可用');
     await waitFor(() => expect(textbox).toHaveValue('不要丢失这段草稿'));
+  });
+
+  it('shows tool activity only when it arrives from the backend stream', async () => {
+    const gate = deferred<void>();
+    const streamMessage = vi.fn<WorkPilotApi['streamMessage']>(
+      async (_conversationId, _input, onEvent) => {
+        await onEvent({
+          type: 'tool_started',
+          name: 'search_company_policy',
+          label: '正在查询企业制度',
+        });
+        await gate.promise;
+        const completed: CompletedAgentStreamEvent = {
+          type: 'completed',
+          userMessage,
+          assistantMessage,
+          intent: 'policy_question',
+          toolCallCount: 1,
+        };
+        await onEvent(completed);
+        return completed;
+      },
+    );
+    const api = createApi({ streamMessage });
+    const user = userEvent.setup();
+    render(<WorkPilotShell client={api} />);
+    await user.click(await screen.findByRole('button', { name: /周报整理/ }));
+    await user.type(await screen.findByRole('textbox', { name: '输入消息' }), '查询住宿制度');
+    await user.click(screen.getByRole('button', { name: '发送消息' }));
+
+    expect(await screen.findByRole('status', { name: 'Agent 执行状态' })).toHaveTextContent(
+      '正在查询企业制度',
+    );
+
+    await act(async () => {
+      gate.resolve();
+      await gate.promise;
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: 'Agent 执行状态' })).not.toBeInTheDocument(),
+    );
   });
 });

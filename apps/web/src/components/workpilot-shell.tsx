@@ -44,6 +44,7 @@ export function WorkPilotShell({ client = apiClient }: { client?: WorkPilotApi }
         isLoading={messageState.isLoading}
         isSending={messageState.isSending}
         error={messageState.error}
+        agentActivity={messageState.agentActivity}
         onSend={sendMessage}
       />
     </div>

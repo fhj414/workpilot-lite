@@ -94,4 +94,3 @@ Only final assistant-node text is forwarded as `token` events. Router structured
 Unit tests cover environment parsing, missing model configuration, intent routing fallback and classification, each tool's validation and output, graph conversation and tool loops, allowlist enforcement, context conversion, SSE framing/parsing, and front-end streamed state updates. Existing PostgreSQL E2E tests continue to verify ownership and persistence, with the runtime replaced by a deterministic fake. No test calls a real model.
 
 Manual model verification is run only if non-empty LLM credentials are already configured. Otherwise it is reported as not run, never as passed.
-

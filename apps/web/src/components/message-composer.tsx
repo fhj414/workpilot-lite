@@ -63,7 +63,7 @@ export function MessageComposer({ isSending, onSend }: MessageComposerProps) {
         </button>
       </div>
       <p className="mx-auto mt-2 max-w-4xl text-center text-[11px] text-slate-400">
-        Enter 发送 · Shift + Enter 换行 · Day 1 Mock Agent
+        Enter 发送 · Shift + Enter 换行 · Day 2 LangGraph Agent
       </p>
     </form>
   );

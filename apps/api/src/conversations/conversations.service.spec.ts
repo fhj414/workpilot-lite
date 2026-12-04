@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import type { MockAgentService } from '../agent/mock-agent.service.js';
+import type { AgentRuntimeService } from '../agent/agent-runtime.service.js';
 import type { PrismaService } from '../database/prisma.service.js';
 import type { DemoIdentityProvider } from '../identity/demo-identity.provider.js';
 import { ConversationsService } from './conversations.service.js';
@@ -37,8 +37,17 @@ function createIdentityProvider(): DemoIdentityProvider {
   return { getIdentity: () => identity } as DemoIdentityProvider;
 }
 
-function createAgent(): MockAgentService {
-  return { generateReply: vi.fn().mockResolvedValue('mock reply') };
+function createAgentDouble() {
+  const run = vi.fn().mockResolvedValue({
+    content: 'mock reply',
+    intent: 'general_chat',
+    toolCallCount: 0,
+  });
+  return { service: { run } as unknown as AgentRuntimeService, run };
+}
+
+function createAgent(): AgentRuntimeService {
+  return createAgentDouble().service;
 }
 
 describe('ConversationsService', () => {
@@ -125,15 +134,18 @@ describe('ConversationsService', () => {
     );
     const prisma = {
       conversation: { findFirst: vi.fn().mockResolvedValue(conversation) },
+      message: { findMany: vi.fn().mockResolvedValue([]) },
       $transaction: transaction,
     } as unknown as PrismaService;
-    const service = new ConversationsService(prisma, createIdentityProvider(), createAgent());
+    const agent = createAgentDouble();
+    const service = new ConversationsService(prisma, createIdentityProvider(), agent.service);
 
     await expect(service.createMessage(conversationId, { content: 'hello' })).resolves.toEqual({
       userMessage,
       assistantMessage,
     });
     expect(transaction).toHaveBeenCalledOnce();
+    expect(agent.run).toHaveBeenCalledWith({ history: [], content: 'hello' });
     expect(messageCreate).toHaveBeenNthCalledWith(1, {
       data: { conversationId, role: 'user', content: 'hello' },
     });
@@ -143,5 +155,39 @@ describe('ConversationsService', () => {
     const updateInput = conversationUpdateMany.mock.calls[0]?.[0];
     expect(updateInput?.where).toEqual({ id: conversationId, ...identity });
     expect(updateInput?.data.updatedAt).toBeInstanceOf(Date);
+  });
+
+  it('loads owned PostgreSQL history once and passes it to the shared runtime before persistence', async () => {
+    const history = [userMessage, assistantMessage];
+    const findMany = vi.fn().mockResolvedValue(history);
+    const agent = createAgentDouble();
+    const transactionClient = {
+      message: {
+        create: vi.fn().mockResolvedValueOnce(userMessage).mockResolvedValueOnce(assistantMessage),
+      },
+      conversation: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    };
+    const prisma = {
+      conversation: { findFirst: vi.fn().mockResolvedValue(conversation) },
+      message: { findMany },
+      $transaction: vi.fn((operation: (client: typeof transactionClient) => Promise<unknown>) =>
+        operation(transactionClient),
+      ),
+    } as unknown as PrismaService;
+    const service = new ConversationsService(prisma, createIdentityProvider(), agent.service);
+
+    await service.createMessage(conversationId, { content: 'next question' });
+
+    expect(findMany).toHaveBeenCalledWith({
+      where: { conversationId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    expect(agent.run).toHaveBeenCalledWith({
+      history: [
+        { role: 'user', content: 'hello' },
+        { role: 'assistant', content: 'mock reply' },
+      ],
+      content: 'next question',
+    });
   });
 });

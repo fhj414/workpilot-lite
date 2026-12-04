@@ -1,9 +1,13 @@
 import { Logger, type INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import type { Server } from 'node:http';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { createApplication } from '../src/bootstrap.js';
+import { AgentRuntimeService } from '../src/agent/agent-runtime.service.js';
+import type { AgentRuntimeInput } from '../src/agent/agent-runtime.types.js';
+import { AppModule } from '../src/app.module.js';
+import { configureApplication } from '../src/bootstrap.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { resetDatabase } from './setup.js';
 
@@ -36,16 +40,32 @@ describe('WorkPilot API', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let server: Server;
+  const runAgent = vi.fn(async (input: AgentRuntimeInput) => {
+    await input.onEvent?.({ type: 'run_started', runId: 'e2e-run' });
+    await input.onEvent?.({
+      type: 'agent_status',
+      node: 'agent',
+      message: '正在整理回答',
+    });
+    const content = `E2E Agent 已收到：“${input.content}”`;
+    await input.onEvent?.({ type: 'token', content });
+    return { content, intent: 'general_chat' as const, toolCallCount: 0 };
+  });
 
   beforeAll(async () => {
     Logger.overrideLogger(false);
-    app = await createApplication();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(AgentRuntimeService)
+      .useValue({ run: runAgent })
+      .compile();
+    app = configureApplication(moduleRef.createNestApplication());
     await app.init();
     prisma = app.get(PrismaService);
     server = app.getHttpServer() as Server;
   });
 
   beforeEach(async () => {
+    runAgent.mockClear();
     await resetDatabase(app);
   });
 
@@ -59,7 +79,7 @@ describe('WorkPilot API', () => {
     expect(parseJson(response.text)).toEqual({ status: 'ok', database: 'up' });
   });
 
-  it('persists a conversation and both sides of a mock agent exchange', async () => {
+  it('persists a conversation and both sides of an agent runtime exchange', async () => {
     const created = await request(server)
       .post('/api/v1/conversations')
       .send({ title: '项目规划' })
@@ -99,6 +119,33 @@ describe('WorkPilot API', () => {
     });
     expect(persisted).toHaveLength(2);
     expect(persisted.map((message) => message.role)).toEqual(['user', 'assistant']);
+  });
+
+  it('streams named SSE events and persists the completed exchange', async () => {
+    const created = await request(server).post('/api/v1/conversations').send({}).expect(201);
+    const conversation = conversationSchema.parse(parseJson(created.text));
+
+    const response = await request(server)
+      .post(`/api/v1/conversations/${conversation.id}/messages/stream`)
+      .set('Accept', 'text/event-stream')
+      .send({ content: '流式测试' })
+      .expect(200)
+      .expect('Content-Type', /text\/event-stream/);
+
+    expect(response.text).toContain('event: run_started');
+    expect(response.text).toContain('event: agent_status');
+    expect(response.text).toContain('event: token');
+    expect(response.text).toContain('event: completed');
+    expect(response.text).not.toContain('LLM_API_KEY');
+
+    const persisted = await prisma.message.findMany({
+      where: { conversationId: conversation.id },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(persisted.map(({ content }) => content)).toEqual([
+      '流式测试',
+      'E2E Agent 已收到：“流式测试”',
+    ]);
   });
 
   it('rejects empty messages and client-provided ownership', async () => {

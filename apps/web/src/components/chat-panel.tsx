@@ -1,4 +1,6 @@
 import type { Conversation, Message } from '@/lib/types';
+import type { AgentActivity as AgentActivityState } from '@/hooks/use-messages';
+import { AgentActivity } from './agent-activity';
 import { MessageComposer } from './message-composer';
 import { MessageList } from './message-list';
 
@@ -8,6 +10,7 @@ interface ChatPanelProps {
   isLoading: boolean;
   isSending: boolean;
   error: string | null;
+  agentActivity: AgentActivityState | null;
   onSend: (content: string) => Promise<boolean>;
 }
 
@@ -17,6 +20,7 @@ export function ChatPanel({
   isLoading,
   isSending,
   error,
+  agentActivity,
   onSend,
 }: ChatPanelProps) {
   if (!conversation) {
@@ -57,7 +61,7 @@ export function ChatPanel({
       <header className="flex h-18 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-5 md:px-8">
         <div className="min-w-0">
           <h1 className="truncate text-base font-semibold text-slate-900">{conversation.title}</h1>
-          <p className="mt-0.5 text-xs text-slate-400">Mock Agent · PostgreSQL 持久化</p>
+          <p className="mt-0.5 text-xs text-slate-400">LangGraph Agent · PostgreSQL 上下文</p>
         </div>
         <span className="ml-4 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
           在线
@@ -73,6 +77,7 @@ export function ChatPanel({
             {error}
           </div>
         ) : null}
+        {agentActivity ? <AgentActivity activity={agentActivity} /> : null}
         <MessageList messages={messages} isLoading={isLoading} />
       </div>
       <MessageComposer isSending={isSending} onSend={onSend} />

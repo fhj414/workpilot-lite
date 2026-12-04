@@ -27,7 +27,7 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
           </div>
           <h2 className="mt-4 text-base font-semibold text-slate-800">从一个明确的问题开始</h2>
           <p className="mt-1 text-sm text-slate-500">
-            当前使用 Mock Agent，回复会持久化到 PostgreSQL。
+            Agent 会分析意图、按权限调用工具，并将最终回复持久化到 PostgreSQL。
           </p>
         </div>
       </div>
