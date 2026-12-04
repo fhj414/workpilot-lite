@@ -18,14 +18,14 @@ describe('createErrorResponse', () => {
   });
 
   it('does not expose unexpected internal error details', () => {
-    expect(createErrorResponse(new Error('database password leaked'), '/api/v1/health', timestamp)).toEqual(
-      {
-        statusCode: 500,
-        code: 'INTERNAL_SERVER_ERROR',
-        message: '服务器内部错误',
-        path: '/api/v1/health',
-        timestamp,
-      },
-    );
+    expect(
+      createErrorResponse(new Error('database password leaked'), '/api/v1/health', timestamp),
+    ).toEqual({
+      statusCode: 500,
+      code: 'INTERNAL_SERVER_ERROR',
+      message: '服务器内部错误',
+      path: '/api/v1/health',
+      timestamp,
+    });
   });
 });

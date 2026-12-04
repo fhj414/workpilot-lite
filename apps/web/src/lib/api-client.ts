@@ -80,14 +80,15 @@ export function createApiClient(baseUrl: string): WorkPilotApi {
     listMessages: (conversationId) =>
       request<Message[]>(`/conversations/${encodeURIComponent(conversationId)}/messages`),
     createMessage: (conversationId, input) =>
-      request<CreateMessageResult>(`/conversations/${encodeURIComponent(conversationId)}/messages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
-      }),
+      request<CreateMessageResult>(
+        `/conversations/${encodeURIComponent(conversationId)}/messages`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(input),
+        },
+      ),
   };
 }
 
-export const apiClient = createApiClient(
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? defaultApiBaseUrl,
-);
+export const apiClient = createApiClient(process.env.NEXT_PUBLIC_API_BASE_URL ?? defaultApiBaseUrl);

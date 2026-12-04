@@ -106,6 +106,7 @@ describe('WorkPilotShell', () => {
     });
     expect(await screen.findByText('摘要已生成。')).toBeInTheDocument();
     expect(textbox).toHaveValue('');
+    await waitFor(() => expect(api.listConversations).toHaveBeenCalledTimes(2));
   });
 
   it('shows an API error and preserves the draft', async () => {

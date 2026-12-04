@@ -12,7 +12,7 @@
     "build": "pnpm -r --if-present build",
     "lint": "pnpm -r --if-present lint",
     "typecheck": "pnpm -r --if-present typecheck",
-    "test": "pnpm -r --if-present test",
+    "test": "pnpm --filter @workpilot/api test && pnpm --filter @workpilot/web test",
     "test:e2e": "pnpm --filter @workpilot/api test:e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

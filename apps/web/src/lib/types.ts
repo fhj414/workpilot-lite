@@ -29,4 +29,3 @@ export interface ErrorResponse {
   path: string;
   timestamp: string;
 }
-

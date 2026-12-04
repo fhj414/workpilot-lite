@@ -64,7 +64,10 @@ describe('api client', () => {
   });
 
   it('reports a readable Chinese message for network failures', async () => {
-    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')),
+    );
     const client = createApiClient('http://localhost:4000/api/v1');
 
     await expect(client.listMessages('conversation-1')).rejects.toMatchObject<ApiError>({

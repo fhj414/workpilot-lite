@@ -91,10 +91,7 @@ describe('WorkPilot API', () => {
       .get(`/api/v1/conversations/${createdBody.id}/messages`)
       .expect(200);
     const historyBody = z.array(messageSchema).parse(parseJson(history.text));
-    expect(historyBody.map((message) => message.role)).toEqual([
-      'user',
-      'assistant',
-    ]);
+    expect(historyBody.map((message) => message.role)).toEqual(['user', 'assistant']);
 
     const persisted = await prisma.message.findMany({
       where: { conversationId: createdBody.id },
@@ -105,10 +102,7 @@ describe('WorkPilot API', () => {
   });
 
   it('rejects empty messages and client-provided ownership', async () => {
-    const created = await request(server)
-      .post('/api/v1/conversations')
-      .send({})
-      .expect(201);
+    const created = await request(server).post('/api/v1/conversations').send({}).expect(201);
     const createdBody = conversationSchema.parse(parseJson(created.text));
 
     await request(server)
@@ -116,10 +110,7 @@ describe('WorkPilot API', () => {
       .send({ content: '   ' })
       .expect(400);
 
-    await request(server)
-      .post('/api/v1/conversations')
-      .send({ tenantId: 'attacker' })
-      .expect(400);
+    await request(server).post('/api/v1/conversations').send({ tenantId: 'attacker' }).expect(400);
   });
 
   it('hides missing and foreign conversations behind the same 404 response', async () => {
@@ -134,9 +125,7 @@ describe('WorkPilot API', () => {
     await request(server)
       .get(`/api/v1/conversations/${unknownConversationId}/messages`)
       .expect(404);
-    await request(server)
-      .get(`/api/v1/conversations/${foreign.id}/messages`)
-      .expect(404);
+    await request(server).get(`/api/v1/conversations/${foreign.id}/messages`).expect(404);
   });
 
   it('rejects malformed conversation ids before querying persistence', async () => {

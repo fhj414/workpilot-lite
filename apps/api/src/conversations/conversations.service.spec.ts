@@ -120,9 +120,8 @@ describe('ConversationsService', () => {
       message: { create: messageCreate },
       conversation: { updateMany: conversationUpdateMany },
     };
-    const transaction = vi.fn(
-      (operation: (client: typeof transactionClient) => Promise<unknown>) =>
-        operation(transactionClient),
+    const transaction = vi.fn((operation: (client: typeof transactionClient) => Promise<unknown>) =>
+      operation(transactionClient),
     );
     const prisma = {
       conversation: { findFirst: vi.fn().mockResolvedValue(conversation) },

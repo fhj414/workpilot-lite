@@ -25,7 +25,10 @@ export function MessageComposer({ isSending, onSend }: MessageComposerProps) {
   }
 
   return (
-    <form onSubmit={submit} className="border-t border-slate-200 bg-white px-4 py-4 md:px-8 md:py-5">
+    <form
+      onSubmit={submit}
+      className="border-t border-slate-200 bg-white px-4 py-4 md:px-8 md:py-5"
+    >
       <div className="mx-auto flex max-w-4xl items-end gap-3 rounded-2xl border border-slate-300 bg-white p-2 shadow-[0_12px_35px_rgba(15,23,42,0.08)] transition focus-within:border-indigo-400 focus-within:ring-4 focus-within:ring-indigo-100">
         <textarea
           aria-label="输入消息"
@@ -47,15 +50,21 @@ export function MessageComposer({ isSending, onSend }: MessageComposerProps) {
           {isSending ? (
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
           ) : (
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current" strokeWidth="2">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="h-5 w-5 fill-none stroke-current"
+              strokeWidth="2"
+            >
               <path strokeLinecap="round" strokeLinejoin="round" d="m5 12 14-7-4 14-3-6-7-1Z" />
               <path strokeLinecap="round" d="m12 13 7-8" />
             </svg>
           )}
         </button>
       </div>
-      <p className="mx-auto mt-2 max-w-4xl text-center text-[11px] text-slate-400">Enter 发送 · Shift + Enter 换行 · Day 1 Mock Agent</p>
+      <p className="mx-auto mt-2 max-w-4xl text-center text-[11px] text-slate-400">
+        Enter 发送 · Shift + Enter 换行 · Day 1 Mock Agent
+      </p>
     </form>
   );
 }
-

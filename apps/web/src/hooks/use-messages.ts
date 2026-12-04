@@ -25,7 +25,9 @@ export function useMessages(conversationId: string | null, client: WorkPilotApi 
   const messages = isCurrentLoad ? loaded.messages : [];
   const isLoading = Boolean(conversationId) && !isCurrentLoad;
   const error = isCurrentLoad
-    ? (sendError?.conversationId === conversationId ? sendError.message : loaded.error)
+    ? sendError?.conversationId === conversationId
+      ? sendError.message
+      : loaded.error
     : null;
 
   useEffect(() => {

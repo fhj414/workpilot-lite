@@ -21,6 +21,12 @@ export function WorkPilotShell({ client = apiClient }: { client?: WorkPilotApi }
     if (created) setSelectedId(created.id);
   }
 
+  async function sendMessage(content: string): Promise<boolean> {
+    const sent = await messageState.sendMessage(content);
+    if (sent) void conversationState.refresh();
+    return sent;
+  }
+
   return (
     <div className="flex min-h-dvh flex-col overflow-hidden bg-slate-950 md:h-dvh md:flex-row">
       <Sidebar
@@ -38,9 +44,8 @@ export function WorkPilotShell({ client = apiClient }: { client?: WorkPilotApi }
         isLoading={messageState.isLoading}
         isSending={messageState.isSending}
         error={messageState.error}
-        onSend={messageState.sendMessage}
+        onSend={sendMessage}
       />
     </div>
   );
 }
-

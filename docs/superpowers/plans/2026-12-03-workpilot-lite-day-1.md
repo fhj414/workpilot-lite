@@ -27,6 +27,7 @@
 ### Task 1: Workspace and Tooling Foundation
 
 **Files:**
+
 - Create: `package.json`
 - Create: `pnpm-workspace.yaml`
 - Create: `.npmrc`
@@ -51,6 +52,7 @@
 - Create: `apps/web/vitest.setup.ts`
 
 **Interfaces:**
+
 - Consumes: Node.js 24 LTS and pnpm 12.
 - Produces: root commands `dev`, `build`, `lint`, `typecheck`, `test`, `format`, `db:up`, `db:down`, `db:migrate`, and `db:generate`; workspace packages `@workpilot/api` and `@workpilot/web`.
 
@@ -112,6 +114,7 @@ git commit -m "chore: initialize pnpm workspace"
 ### Task 2: PostgreSQL, pgvector, and Prisma Migration
 
 **Files:**
+
 - Create: `infra/docker-compose.yml`
 - Create: `infra/init.sql`
 - Create: `apps/api/prisma/schema.prisma`
@@ -122,6 +125,7 @@ git commit -m "chore: initialize pnpm workspace"
 - Generate: `apps/api/src/generated/prisma/**`
 
 **Interfaces:**
+
 - Consumes: `DATABASE_URL`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` from the ignored `.env`.
 - Produces: injectable `PrismaService`; Prisma models `Conversation` and `Message`; enum `MessageRole`.
 
@@ -131,7 +135,7 @@ Create a Compose service named `postgres` with image `pgvector/pgvector:0.8.7-pg
 
 ```yaml
 healthcheck:
-  test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+  test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
   interval: 5s
   timeout: 5s
   retries: 10
@@ -230,6 +234,7 @@ git commit -m "feat(api): add PostgreSQL schema and Prisma migration"
 ### Task 3: API Bootstrap, Identity, Validation, Errors, and Health
 
 **Files:**
+
 - Create: `apps/api/src/main.ts`
 - Create: `apps/api/src/bootstrap.ts`
 - Create: `apps/api/src/app.module.ts`
@@ -246,6 +251,7 @@ git commit -m "feat(api): add PostgreSQL schema and Prisma migration"
 - Create: `apps/api/src/health/health.module.ts`
 
 **Interfaces:**
+
 - Consumes: `PrismaService`, `API_PORT`, `WEB_ORIGIN`, `DEMO_TENANT_ID`, and `DEMO_USER_ID`.
 - Produces: `createApplication(): Promise<INestApplication>`; `DemoIdentityProvider.getIdentity(): DemoIdentity`; `HealthService.check(): Promise<{status: "ok"; database: "up"}>`.
 
@@ -254,8 +260,8 @@ git commit -m "feat(api): add PostgreSQL schema and Prisma migration"
 Test that missing `DATABASE_URL` is rejected, invalid origins are rejected, and the provider returns only the configured server identity:
 
 ```ts
-expect(() => parseEnvironment({ WEB_ORIGIN: "not-a-url" })).toThrow();
-expect(provider.getIdentity()).toEqual({ tenantId: "demo-tenant", userId: "demo-user" });
+expect(() => parseEnvironment({ WEB_ORIGIN: 'not-a-url' })).toThrow();
+expect(provider.getIdentity()).toEqual({ tenantId: 'demo-tenant', userId: 'demo-user' });
 ```
 
 Run `pnpm --filter @workpilot/api test -- environment.spec.ts demo-identity.provider.spec.ts` and confirm failure because the modules do not exist.
@@ -311,6 +317,7 @@ Expected: all targeted tests pass.
 ### Task 4: Persistent Conversation and Message API
 
 **Files:**
+
 - Create: `apps/api/src/agent/mock-agent.service.ts`
 - Create: `apps/api/src/agent/mock-agent.service.spec.ts`
 - Create: `apps/api/src/agent/agent.module.ts`
@@ -323,6 +330,7 @@ Expected: all targeted tests pass.
 - Modify: `apps/api/src/app.module.ts`
 
 **Interfaces:**
+
 - Consumes: `PrismaService`, `DemoIdentityProvider`, Zod schemas, and `MockAgentService`.
 - Produces: `ConversationsService.list`, `create`, `listMessages`, and `createMessage`; four required `/conversations` routes.
 
@@ -331,9 +339,9 @@ Expected: all targeted tests pass.
 Cover trimmed valid titles/content, empty values, content over 8,000 characters, invalid UUIDs, and unknown keys. Example:
 
 ```ts
-expect(createMessageSchema.parse({ content: "  hello  " })).toEqual({ content: "hello" });
-expect(() => createMessageSchema.parse({ content: "   " })).toThrow();
-expect(() => createMessageSchema.parse({ content: "hello", tenantId: "attacker" })).toThrow();
+expect(createMessageSchema.parse({ content: '  hello  ' })).toEqual({ content: 'hello' });
+expect(() => createMessageSchema.parse({ content: '   ' })).toThrow();
+expect(() => createMessageSchema.parse({ content: 'hello', tenantId: 'attacker' })).toThrow();
 ```
 
 Run the targeted spec and confirm it fails because schemas are absent.
@@ -391,12 +399,14 @@ Expected: all API unit tests pass.
 ### Task 5: Real PostgreSQL API Integration Tests
 
 **Files:**
+
 - Create: `apps/api/test/setup.ts`
 - Create: `apps/api/test/api.e2e-spec.ts`
 - Create: `apps/api/vitest.e2e.config.ts`
 - Modify: `apps/api/package.json`
 
 **Interfaces:**
+
 - Consumes: running Docker PostgreSQL, applied Prisma migration, `createApplication`.
 - Produces: `test:e2e` command proving HTTP validation, ownership, transaction persistence, and database health against PostgreSQL.
 
@@ -445,6 +455,7 @@ git commit -m "test(api): verify persistent conversation workflow"
 ### Task 6: Web API Client and State Hooks
 
 **Files:**
+
 - Create: `apps/web/src/lib/types.ts`
 - Create: `apps/web/src/lib/api-client.ts`
 - Create: `apps/web/src/lib/api-client.spec.ts`
@@ -454,6 +465,7 @@ git commit -m "test(api): verify persistent conversation workflow"
 - Create: `apps/web/src/hooks/use-messages.spec.tsx`
 
 **Interfaces:**
+
 - Consumes: `NEXT_PUBLIC_API_BASE_URL` and the five API routes.
 - Produces: typed `apiClient`; `useConversations()` state/actions; `useMessages(conversationId)` state/actions.
 
@@ -497,6 +509,7 @@ Expected: all targeted web data tests pass.
 ### Task 7: Enterprise Chat Interface and Interaction Tests
 
 **Files:**
+
 - Create: `apps/web/src/app/layout.tsx`
 - Create: `apps/web/src/app/page.tsx`
 - Create: `apps/web/src/app/globals.css`
@@ -511,6 +524,7 @@ Expected: all targeted web data tests pass.
 - Create: `apps/web/public/workpilot-mark.svg`
 
 **Interfaces:**
+
 - Consumes: `useConversations`, `useMessages`, and typed entities.
 - Produces: responsive Day 1 workspace at `/` with create/select/send/loading/error behavior.
 
@@ -561,6 +575,7 @@ git commit -m "feat(web): build persistent enterprise chat workspace"
 ### Task 8: Documentation, Full Verification, and Runtime Smoke Test
 
 **Files:**
+
 - Create: `docs/architecture.md`
 - Create: `docs/roadmap.md`
 - Create: `README.md`
@@ -568,18 +583,19 @@ git commit -m "feat(web): build persistent enterprise chat workspace"
 - Modify: project files only when fresh verification exposes a defect.
 
 **Interfaces:**
+
 - Consumes: completed project and actual command output.
 - Produces: reproducible setup instructions and an evidence-backed completion report.
 
-- [ ] **Step 1: Write architecture and roadmap documentation**
+- [x] **Step 1: Write architecture and roadmap documentation**
 
 Document the browser-to-API-to-Prisma flow, server-owned demo identity, transaction boundary, MockAgent replacement seam, and explicit Day 1 exclusions. Roadmap places LangGraph integration after the persistent baseline and real authentication/RBAC on Day 4.
 
-- [ ] **Step 2: Write the operational README**
+- [x] **Step 2: Write the operational README**
 
 Include prerequisites, Node/pnpm activation, `.env` creation, database startup, migration, dev startup, API examples, verification commands, ports, container reset guidance, migration troubleshooting, and the explicit warning that demo identity is not authentication.
 
-- [ ] **Step 3: Run formatting and inspect the worktree**
+- [x] **Step 3: Run formatting and inspect the worktree**
 
 ```bash
 pnpm format
@@ -589,7 +605,7 @@ git diff --check
 
 Expected: no whitespace errors; only intended files are changed.
 
-- [ ] **Step 4: Run the complete verification suite in the required order**
+- [x] **Step 4: Run the complete verification suite in the required order**
 
 ```bash
 pnpm lint
@@ -600,7 +616,7 @@ pnpm build
 
 Read every exit code and full summary. If any command fails, add or refine a failing regression test where behavior is involved, apply the minimal correction, and rerun the complete command rather than a partial substitute.
 
-- [ ] **Step 5: Smoke-test the running stack**
+- [x] **Step 5: Smoke-test the running stack**
 
 Start API and web, then verify:
 
@@ -611,11 +627,11 @@ curl --fail http://localhost:3000
 
 Use the browser to create a conversation, send a message, reload, and confirm both messages remain. Query PostgreSQL to confirm the same rows exist.
 
-- [ ] **Step 6: Check the requirement matrix**
+- [x] **Step 6: Check the requirement matrix**
 
 Re-read the approved spec and verify every Day 1 endpoint, ownership rule, persistence requirement, port, environment setting, migration, test category, and documentation item against the implementation and command output.
 
-- [ ] **Step 7: Commit final documentation and verified corrections**
+- [x] **Step 7: Commit final documentation and verified corrections**
 
 ```bash
 git add README.md docs .env.example

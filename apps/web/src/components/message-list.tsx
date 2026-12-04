@@ -22,9 +22,13 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
     return (
       <div className="flex flex-1 items-center justify-center px-6 text-center">
         <div>
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-indigo-100 bg-indigo-50 text-xl text-indigo-600">✦</div>
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-indigo-100 bg-indigo-50 text-xl text-indigo-600">
+            ✦
+          </div>
           <h2 className="mt-4 text-base font-semibold text-slate-800">从一个明确的问题开始</h2>
-          <p className="mt-1 text-sm text-slate-500">当前使用 Mock Agent，回复会持久化到 PostgreSQL。</p>
+          <p className="mt-1 text-sm text-slate-500">
+            当前使用 Mock Agent，回复会持久化到 PostgreSQL。
+          </p>
         </div>
       </div>
     );
@@ -38,4 +42,3 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
     </div>
   );
 }
-

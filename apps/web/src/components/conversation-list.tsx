@@ -23,7 +23,9 @@ export function ConversationList({
   }
 
   if (conversations.length === 0) {
-    return <p className="px-3 py-5 text-sm leading-6 text-slate-400">还没有会话，开始第一项工作吧。</p>;
+    return (
+      <p className="px-3 py-5 text-sm leading-6 text-slate-400">还没有会话，开始第一项工作吧。</p>
+    );
   }
 
   return (
@@ -54,4 +56,3 @@ export function ConversationList({
     </nav>
   );
 }
-

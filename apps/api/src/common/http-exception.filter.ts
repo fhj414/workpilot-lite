@@ -37,9 +37,7 @@ export function createErrorResponse(
   timestamp = new Date().toISOString(),
 ): ErrorResponse {
   const isHttpException = exception instanceof HttpException;
-  const statusCode = isHttpException
-    ? exception.getStatus()
-    : HttpStatus.INTERNAL_SERVER_ERROR;
+  const statusCode = isHttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
   const statusName = HttpStatus[statusCode];
 
   return {
@@ -62,7 +60,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const body = createErrorResponse(exception, request.url);
 
     if (!(exception instanceof HttpException)) {
-      this.logger.error('Unhandled request error', exception instanceof Error ? exception.stack : undefined);
+      this.logger.error(
+        'Unhandled request error',
+        exception instanceof Error ? exception.stack : undefined,
+      );
     }
 
     response.status(body.statusCode).json(body);
