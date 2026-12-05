@@ -10,6 +10,7 @@ export type AgentRuntimeEvent =
   | { type: 'agent_status'; node: string; message: string }
   | { type: 'tool_started'; name: string; label: string }
   | { type: 'tool_completed'; name: string; label: string }
+  | { type: 'tool_failed'; name: string; label: string }
   | { type: 'token'; content: string };
 
 export interface AgentRuntimeInput {

@@ -143,4 +143,40 @@ describe('AgentRuntimeService', () => {
       ]),
     );
   });
+
+  it('never emits intermediate model text attached to a tool request', async () => {
+    const provider = createProvider([
+      new AIMessage({
+        content: '这是工具调用前的内部说明，不应发送给客户端',
+        tool_calls: [
+          {
+            id: 'budget-call',
+            name: 'calculate_travel_budget',
+            args: {
+              days: 2,
+              hotelDailyBudget: 500,
+              transportBudget: 800,
+              mealDailyBudget: 100,
+            },
+            type: 'tool_call',
+          },
+        ],
+      }),
+      new AIMessage('预算合计 2000 元'),
+    ]);
+    provider.classifyIntent.mockResolvedValue('travel_request');
+    const runtime = new AgentRuntimeService(provider, new ToolRegistry());
+    const tokens: string[] = [];
+
+    await runtime.run({
+      history: [],
+      content: '计算两天预算',
+      onEvent: (event) => {
+        if (event.type === 'token') tokens.push(event.content);
+      },
+    });
+
+    expect(tokens.join('')).toBe('预算合计 2000 元');
+    expect(tokens.join('')).not.toContain('内部说明');
+  });
 });

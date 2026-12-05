@@ -130,6 +130,7 @@ export class AgentRuntimeService {
     let toolCallCount = 0;
     let finalContent = '';
     let emittedToken = false;
+    let pendingAgentTokens: string[] = [];
 
     const stream = await graph.stream(
       { messages },
@@ -151,9 +152,7 @@ export class AgentRuntimeService {
           tags.includes('agent-answer') &&
           contentToText(messageChunk.content)
         ) {
-          const content = contentToText(messageChunk.content);
-          emittedToken = true;
-          await emit(input, { type: 'token', content });
+          pendingAgentTokens.push(contentToText(messageChunk.content));
         }
         continue;
       }
@@ -169,6 +168,8 @@ export class AgentRuntimeService {
         } else if (chunk.event === 'on_tool_end') {
           await emit(input, { type: 'tool_completed', name, label: label.completed });
           await emit(input, { type: 'agent_status', node: 'agent', message: '正在整理回答' });
+        } else if (chunk.event === 'on_tool_error') {
+          await emit(input, { type: 'tool_failed', name, label: `工具 ${name} 执行失败` });
         }
         continue;
       }
@@ -189,9 +190,20 @@ export class AgentRuntimeService {
         }
         if (isBaseMessageArray(rawUpdate.messages)) {
           const lastMessage = rawUpdate.messages.at(-1);
-          if (lastMessage instanceof AIMessage && (lastMessage.tool_calls?.length ?? 0) === 0) {
-            const text = contentToText(lastMessage.content);
-            if (text) finalContent = text;
+          if (lastMessage instanceof AIMessage) {
+            if ((lastMessage.tool_calls?.length ?? 0) === 0) {
+              const text = contentToText(lastMessage.content);
+              if (text) {
+                finalContent = text;
+                for (const token of pendingAgentTokens) {
+                  emittedToken = true;
+                  await emit(input, { type: 'token', content: token });
+                }
+              }
+            }
+            // Text from an invocation that requests a tool is internal reasoning/status,
+            // not part of the final assistant response.
+            pendingAgentTokens = [];
           }
         }
 

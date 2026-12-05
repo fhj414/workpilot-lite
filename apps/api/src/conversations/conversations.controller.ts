@@ -68,6 +68,9 @@ export class ConversationsController {
     @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
+    // Preserve the JSON 404 contract before committing SSE response headers.
+    await this.conversationsService.assertOwnedConversation(id);
+
     response.status(200);
     response.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     response.setHeader('Cache-Control', 'no-cache, no-transform');

@@ -188,4 +188,49 @@ describe('useMessages', () => {
     });
     expect(result.current.messages).toEqual([]);
   });
+
+  it('does not send until the selected conversation history has loaded', async () => {
+    const historyRequest = deferred<Message[]>();
+    const streamMessage = vi.fn<WorkPilotApi['streamMessage']>();
+    const api = createApi({
+      listMessages: vi.fn().mockReturnValue(historyRequest.promise),
+      streamMessage,
+    });
+    const { result } = renderHook(() => useMessages('conversation-1', api));
+
+    expect(result.current.isLoading).toBe(true);
+    await expect(result.current.sendMessage('过早发送')).resolves.toBe(false);
+    expect(streamMessage).not.toHaveBeenCalled();
+
+    await act(async () => {
+      historyRequest.resolve([]);
+      await historyRequest.promise;
+    });
+  });
+
+  it('clears the sending marker when conversation selection aborts a stream', async () => {
+    const streamMessage = vi.fn<WorkPilotApi['streamMessage']>(
+      (_conversationId, _input, _onEvent, signal) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          );
+        }),
+    );
+    const api = createApi({ streamMessage });
+    const { result, rerender } = renderHook(
+      ({ conversationId }) => useMessages(conversationId, api),
+      { initialProps: { conversationId: 'conversation-1' as string | null } },
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    act(() => {
+      void result.current.sendMessage('正在发送');
+    });
+    await waitFor(() => expect(result.current.isSending).toBe(true));
+    rerender({ conversationId: 'conversation-2' });
+    await waitFor(() => expect(result.current.isSending).toBe(false));
+    rerender({ conversationId: 'conversation-1' });
+    await waitFor(() => expect(result.current.isSending).toBe(false));
+  });
 });

@@ -34,7 +34,7 @@ This provider is a development fixture, not authentication. Day 4 replaces it wi
 
 PostgreSQL is the only application state store. Prisma migrations create `Conversation` and `Message`, a `MessageRole` enum, ownership and chronological indexes, plus a cascading message foreign key.
 
-When a message is posted, the service first confirms ownership and obtains a reply from `MockAgentService`. It then writes the user message, assistant message, and conversation timestamp in one Prisma transaction. A failed write cannot leave a one-sided exchange.
+When a message is posted, the service first confirms ownership and obtains a reply from `AgentRuntimeService`. It then writes the user message, assistant message, and conversation timestamp in one Prisma transaction. A failed write cannot leave a one-sided exchange. `MockAgentService` was the Day 1 boundary and has been replaced by the Day 2 LangGraph runtime.
 
 ## Agent runtime
 

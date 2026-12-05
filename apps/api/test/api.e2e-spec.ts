@@ -173,6 +173,17 @@ describe('WorkPilot API', () => {
       .get(`/api/v1/conversations/${unknownConversationId}/messages`)
       .expect(404);
     await request(server).get(`/api/v1/conversations/${foreign.id}/messages`).expect(404);
+
+    await request(server)
+      .post(`/api/v1/conversations/${unknownConversationId}/messages/stream`)
+      .send({ content: '不可访问' })
+      .expect(404)
+      .expect('Content-Type', /json/);
+    await request(server)
+      .post(`/api/v1/conversations/${foreign.id}/messages/stream`)
+      .send({ content: '不可访问' })
+      .expect(404)
+      .expect('Content-Type', /json/);
   });
 
   it('rejects malformed conversation ids before querying persistence', async () => {

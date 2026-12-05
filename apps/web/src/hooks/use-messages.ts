@@ -45,10 +45,15 @@ export function useMessages(conversationId: string | null, client: WorkPilotApi 
     activityState?.conversationId === conversationId ? activityState.activity : null;
 
   useEffect(() => {
+    const previousConversationId = selectedIdRef.current;
     selectedIdRef.current = conversationId;
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     sendingRef.current = false;
+    setSendingConversationId((current) => (current === previousConversationId ? null : current));
+    setActivityState((current) =>
+      current?.conversationId === previousConversationId ? null : current,
+    );
   }, [conversationId]);
 
   useEffect(() => {
@@ -79,7 +84,14 @@ export function useMessages(conversationId: string | null, client: WorkPilotApi 
   const sendMessage = useCallback(
     async (content: string): Promise<boolean> => {
       const normalizedContent = content.trim();
-      if (!conversationId || !normalizedContent || sendingRef.current) return false;
+      if (
+        !conversationId ||
+        loaded.conversationId !== conversationId ||
+        !normalizedContent ||
+        sendingRef.current
+      ) {
+        return false;
+      }
 
       sendingRef.current = true;
       setSendingConversationId(conversationId);
@@ -127,7 +139,11 @@ export function useMessages(conversationId: string | null, client: WorkPilotApi 
           });
           return;
         }
-        if (event.type === 'tool_started' || event.type === 'tool_completed') {
+        if (
+          event.type === 'tool_started' ||
+          event.type === 'tool_completed' ||
+          event.type === 'tool_failed'
+        ) {
           setActivityState({
             conversationId,
             activity: { kind: 'tool', message: event.label, toolName: event.name },
@@ -179,7 +195,9 @@ export function useMessages(conversationId: string | null, client: WorkPilotApi 
           }));
           setSendError({ conversationId, message: errorMessage(caught) });
         }
-        setActivityState(null);
+        setActivityState((current) =>
+          current?.conversationId === conversationId ? null : current,
+        );
         return false;
       } finally {
         if (abortControllerRef.current === abortController) {
@@ -189,7 +207,7 @@ export function useMessages(conversationId: string | null, client: WorkPilotApi 
         }
       }
     },
-    [client, conversationId],
+    [client, conversationId, loaded.conversationId],
   );
 
   return { messages, isLoading, isSending, error, agentActivity, sendMessage };

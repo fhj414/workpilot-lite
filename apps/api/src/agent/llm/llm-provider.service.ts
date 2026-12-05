@@ -1,6 +1,6 @@
 import type { BaseMessage } from '@langchain/core/messages';
 import type { StructuredToolInterface } from '@langchain/core/tools';
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ChatOpenAI } from '@langchain/openai';
 import { z } from 'zod';
@@ -21,7 +21,7 @@ export interface AgentModelProvider {
 
 export const AGENT_MODEL_PROVIDER = Symbol('AGENT_MODEL_PROVIDER');
 
-export class LLMConfigurationError extends Error {
+export class LLMConfigurationError extends ServiceUnavailableException {
   constructor(readonly missingVariables: string[]) {
     super(`缺少模型配置：${missingVariables.join('、')}`);
     this.name = 'LLMConfigurationError';

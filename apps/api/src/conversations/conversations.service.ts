@@ -55,6 +55,10 @@ export class ConversationsService {
     return this.executeMessage(conversationId, input, options);
   }
 
+  async assertOwnedConversation(conversationId: string) {
+    return this.assertOwned(conversationId);
+  }
+
   private async executeMessage(
     conversationId: string,
     input: CreateMessageInput,

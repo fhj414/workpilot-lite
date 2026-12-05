@@ -1,5 +1,6 @@
 import { HumanMessage } from '@langchain/core/messages';
 import { ConfigService } from '@nestjs/config';
+import { HttpStatus } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { LLMConfigurationError, LLMProviderService } from './llm-provider.service.js';
 
@@ -11,9 +12,14 @@ describe('LLMProviderService', () => {
   it('fails clearly before a network call when required model configuration is missing', async () => {
     const service = createService({ LLM_TIMEOUT_MS: 30_000, LLM_MAX_RETRIES: 2 });
 
-    await expect(service.classifyIntent([new HumanMessage('hello')])).rejects.toEqual(
-      new LLMConfigurationError(['LLM_API_KEY', 'LLM_MODEL']),
-    );
+    const error = await service
+      .classifyIntent([new HumanMessage('hello')])
+      .then(() => undefined)
+      .catch((caught: unknown) => caught);
+
+    expect(error).toEqual(new LLMConfigurationError(['LLM_API_KEY', 'LLM_MODEL']));
+    expect(error).toBeInstanceOf(LLMConfigurationError);
+    expect((error as LLMConfigurationError).getStatus()).toBe(HttpStatus.SERVICE_UNAVAILABLE);
   });
 
   it('reports only missing configuration names and never configured secret values', async () => {
