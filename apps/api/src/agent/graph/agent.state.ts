@@ -5,6 +5,11 @@ export const agentIntentSchema = z.enum(['policy_question', 'travel_request', 'g
 
 export type AgentIntent = z.infer<typeof agentIntentSchema>;
 
+export interface TravelDateRange {
+  startDate: string;
+  endDate: string;
+}
+
 export const AgentState = Annotation.Root({
   ...MessagesAnnotation.spec,
   intent: Annotation<AgentIntent>({
@@ -14,6 +19,10 @@ export const AgentState = Annotation.Root({
   toolCallCount: Annotation<number>({
     reducer: (current, update) => current + update,
     default: () => 0,
+  }),
+  travelDateRange: Annotation<TravelDateRange | undefined>({
+    reducer: (_current, update) => update,
+    default: () => undefined,
   }),
 });
 

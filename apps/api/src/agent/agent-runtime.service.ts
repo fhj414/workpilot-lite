@@ -8,7 +8,7 @@ import {
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { createAgentGraph } from './graph/agent.graph.js';
-import type { AgentIntent } from './graph/agent.state.js';
+import type { AgentIntent, TravelDateRange } from './graph/agent.state.js';
 import { AGENT_MODEL_PROVIDER, type AgentModelProvider } from './llm/llm-provider.service.js';
 import { AGENT_SYSTEM_PROMPT } from './prompts/system.prompt.js';
 import { ToolRegistry } from './tools/tool-registry.js';
@@ -36,6 +36,87 @@ const toolLabels: Record<string, { started: string; completed: string }> = {
     completed: '差旅申请草稿已生成',
   },
 };
+
+const yearlessDateRangePattern =
+  /(?:(\d{4})\s*年\s*)?(\d{1,2})\s*月\s*(\d{1,2})\s*日?\s*(?:到|至|—|-|~|～)\s*(?:(\d{1,2})\s*月\s*)?(\d{1,2})\s*日?/;
+const businessTimeZone = 'Asia/Shanghai';
+
+interface CalendarDate {
+  year: number;
+  month: number;
+  day: number;
+}
+
+function createUtcDate(year: number, month: number, day: number): Date | undefined {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return undefined;
+  }
+  return date;
+}
+
+function calendarDateInTimeZone(date: Date): CalendarDate {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: businessTimeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const value = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((part) => part.type === type)?.value);
+  return { year: value('year'), month: value('month'), day: value('day') };
+}
+
+function formatCalendarDate(date: CalendarDate): string {
+  return `${date.year.toString().padStart(4, '0')}-${date.month
+    .toString()
+    .padStart(2, '0')}-${date.day.toString().padStart(2, '0')}`;
+}
+
+function resolveYearlessDateRange(
+  content: string,
+  currentDate: Date,
+): TravelDateRange | undefined {
+  const match = content.match(yearlessDateRangePattern);
+  if (!match || match[1]) return undefined;
+
+  const startMonth = Number(match[2]);
+  const startDay = Number(match[3]);
+  const endMonth = Number(match[4] ?? match[2]);
+  const endDay = Number(match[5]);
+  const calendarDate = calendarDateInTimeZone(currentDate);
+  const today = createUtcDate(calendarDate.year, calendarDate.month, calendarDate.day);
+  if (!today) return undefined;
+
+  let startDate: Date | undefined;
+  for (let year = calendarDate.year; year <= calendarDate.year + 8; year += 1) {
+    const candidate = createUtcDate(year, startMonth, startDay);
+    if (candidate && candidate >= today) {
+      startDate = candidate;
+      break;
+    }
+  }
+  if (!startDate) return undefined;
+
+  let endDate: Date | undefined;
+  for (let year = startDate.getUTCFullYear(); year <= startDate.getUTCFullYear() + 8; year += 1) {
+    const candidate = createUtcDate(year, endMonth, endDay);
+    if (candidate && candidate >= startDate) {
+      endDate = candidate;
+      break;
+    }
+  }
+  if (!endDate) return undefined;
+
+  return {
+    startDate: startDate.toISOString().slice(0, 10),
+    endDate: endDate.toISOString().slice(0, 10),
+  };
+}
 
 function trimHistory(history: StoredChatMessage[]): StoredChatMessage[] {
   const newest = history.slice(-MAX_HISTORY_MESSAGES);
@@ -73,9 +154,21 @@ function toLangChainMessage(message: StoredChatMessage): BaseMessage {
 export function buildAgentInputMessages(
   history: StoredChatMessage[],
   content: string,
+  currentDate = new Date(),
 ): BaseMessage[] {
+  const dateContext = formatCalendarDate(calendarDateInTimeZone(currentDate));
+  const resolvedDateRange = resolveYearlessDateRange(content, currentDate);
   return [
-    new SystemMessage(AGENT_SYSTEM_PROMPT),
+    new SystemMessage(`${AGENT_SYSTEM_PROMPT}
+
+运行上下文：
+- 当前日期为 ${dateContext}。
+- 当用户只提供月和日、没有提供年份时，采用距离当前日期最近的未来日期，并在回答中明确所采用的年份；不得默认为已经过去的年份。
+${
+  resolvedDateRange
+    ? `- 服务端已将本次无年份日期范围解析为 ${resolvedDateRange.startDate} 至 ${resolvedDateRange.endDate}。调用差旅工具时必须严格使用这两个日期，不得重新猜测年份。`
+    : ''
+}`),
     ...trimHistory(history).map(toLangChainMessage),
     new HumanMessage(content),
   ];
@@ -125,7 +218,9 @@ export class AgentRuntimeService {
       modelProvider: this.modelProvider,
       toolRegistry: this.toolRegistry,
     });
-    const messages = buildAgentInputMessages(input.history, input.content);
+    const currentDate = new Date();
+    const messages = buildAgentInputMessages(input.history, input.content, currentDate);
+    const travelDateRange = resolveYearlessDateRange(input.content, currentDate);
     let intent: AgentIntent = 'general_chat';
     let toolCallCount = 0;
     let finalContent = '';
@@ -133,7 +228,7 @@ export class AgentRuntimeService {
     let pendingAgentTokens: string[] = [];
 
     const stream = await graph.stream(
-      { messages },
+      { messages, ...(travelDateRange ? { travelDateRange } : {}) },
       {
         streamMode: ['messages', 'updates', 'tools'],
         ...(input.signal ? { signal: input.signal } : {}),

@@ -15,6 +15,24 @@ interface AgentGraphDependencies {
   toolRegistry: ToolRegistry;
 }
 
+function applyTrustedTravelDates(response: BaseMessage, state: AgentStateValue): BaseMessage {
+  if (!(response instanceof AIMessage) || !state.travelDateRange) return response;
+
+  let changed = false;
+  const toolCalls = (response.tool_calls ?? []).map((call) => {
+    if (call.name !== 'prepare_travel_application') return call;
+    changed = true;
+    return {
+      ...call,
+      args: { ...call.args, ...state.travelDateRange },
+    };
+  });
+  if (!changed) return response;
+
+  response.tool_calls = toolCalls;
+  return response;
+}
+
 function getToolCalls(state: AgentStateValue) {
   const lastMessage = state.messages.at(-1);
   return lastMessage instanceof AIMessage ? (lastMessage.tool_calls ?? []) : [];
@@ -48,7 +66,7 @@ export function createAgentGraph({ modelProvider, toolRegistry }: AgentGraphDepe
   const callAgent = async (state: AgentStateValue, config?: RunnableConfig) => {
     const tools = toolRegistry.getAllowedTools(state.intent);
     const response = await modelProvider.invokeAgent(state.messages, tools, config?.signal);
-    return { messages: [response] };
+    return { messages: [applyTrustedTravelDates(response, state)] };
   };
 
   const routeAfterAgent = (state: AgentStateValue) => {

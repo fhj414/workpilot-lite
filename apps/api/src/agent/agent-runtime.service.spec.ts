@@ -63,6 +63,29 @@ describe('buildAgentInputMessages', () => {
       messages.some(({ content }) => typeof content === 'string' && content.startsWith('0-')),
     ).toBe(false);
   });
+
+  it('resolves a yearless travel range to the nearest future dates before invoking the model', () => {
+    const content = '帮我起草一个 3 月 10 日到 12 日去北京的差旅申请';
+    const messages = buildAgentInputMessages([], content, new Date('2026-12-05T00:00:00.000Z'));
+
+    expect(messages[0]).toBeInstanceOf(SystemMessage);
+    expect(messages[0]?.content).toEqual(expect.stringContaining('2026-12-05'));
+    expect(messages[0]?.content).toEqual(expect.stringContaining('2027-03-10'));
+    expect(messages[0]?.content).toEqual(expect.stringContaining('2027-03-12'));
+    expect(messages.at(-1)?.content).toBe(content);
+  });
+
+  it('uses the Asia/Shanghai calendar date around UTC midnight', () => {
+    const messages = buildAgentInputMessages(
+      [],
+      '安排 12 月 6 日到 7 日出差',
+      new Date('2026-12-06T16:30:00.000Z'),
+    );
+
+    expect(messages[0]?.content).toEqual(expect.stringContaining('当前日期为 2026-12-07'));
+    expect(messages[0]?.content).toEqual(expect.stringContaining('2027-12-06'));
+    expect(messages[0]?.content).toEqual(expect.stringContaining('2027-12-07'));
+  });
 });
 
 describe('AgentRuntimeService', () => {

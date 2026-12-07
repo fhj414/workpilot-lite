@@ -21,7 +21,12 @@ describe('intent router', () => {
     const route = createIntentRouter(provider);
 
     await expect(
-      route({ messages: [new HumanMessage(content)], intent: 'general_chat', toolCallCount: 0 }),
+      route({
+        messages: [new HumanMessage(content)],
+        intent: 'general_chat',
+        toolCallCount: 0,
+        travelDateRange: undefined,
+      }),
     ).resolves.toEqual({ intent });
   });
 
@@ -37,6 +42,7 @@ describe('intent router', () => {
       ],
       intent: 'general_chat',
       toolCallCount: 0,
+      travelDateRange: undefined,
     });
 
     const messages = provider.classifyIntent.mock.calls[0]?.[0];
@@ -59,6 +65,7 @@ describe('intent router', () => {
         messages: [new HumanMessage('hello')],
         intent: 'policy_question',
         toolCallCount: 0,
+        travelDateRange: undefined,
       }),
     ).resolves.toEqual({ intent: 'general_chat' });
   });

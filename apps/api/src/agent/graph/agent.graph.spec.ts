@@ -65,6 +65,40 @@ describe('agent graph', () => {
     expect(provider.invokeAgent).toHaveBeenCalledTimes(2);
   });
 
+  it('overrides model-generated travel application dates with the trusted runtime range', async () => {
+    const provider = createProvider('travel_request', [
+      new AIMessage({
+        content: '',
+        tool_calls: [
+          {
+            id: 'travel-application-call',
+            name: 'prepare_travel_application',
+            args: {
+              destination: '北京',
+              startDate: '2024-03-10',
+              endDate: '2024-03-12',
+              reason: '客户会议',
+              estimatedBudget: 3_000,
+            },
+            type: 'tool_call',
+          },
+        ],
+      }),
+      new AIMessage('差旅申请草稿已生成。'),
+    ]);
+    const graph = createAgentGraph({ modelProvider: provider, toolRegistry: new ToolRegistry() });
+
+    const result = await graph.invoke({
+      messages: [new HumanMessage('3 月 10 日到 12 日去北京出差')],
+      travelDateRange: { startDate: '2027-03-10', endDate: '2027-03-12' },
+    });
+
+    const toolMessage = result.messages.find((message) => message instanceof ToolMessage);
+    expect(toolMessage?.content).toContain('"startDate":"2027-03-10"');
+    expect(toolMessage?.content).toContain('"endDate":"2027-03-12"');
+    expect(toolMessage?.content).not.toContain('2024-03');
+  });
+
   it('blocks a model-requested tool that is not allowed for the routed intent', async () => {
     const provider = createProvider('policy_question', [
       new AIMessage({
